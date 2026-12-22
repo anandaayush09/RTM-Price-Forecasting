@@ -818,6 +818,13 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   ends of the intervals. I chose that rule after I had seen the results on both periods, because with ties broken by
   block order the final model sold worse than CatBoost, so read the selling columns as a result with one choice made
   after the fact. I did not test the differences between models for significance.
+* **What I understand.** A lower error does not make a forecast better at every decision. The two-stage model has the
+  lowest mean absolute error on these days, yet for a buyer who only needs the cheapest blocks it is no better than
+  the plain tuned models: they pick blocks of almost the same price. I did not test why. A likely reason is that the
+  models agree on which blocks are cheap and differ mainly on the size of the spikes and on the cap, which this
+  choice does not use. What the buyer gains is against yesterday's price (90.3 against 84.4 percent of the possible
+  saving on the holdout days) and, by less, against the DAM price (88.5 percent). I would show this page next to the
+  error page, because it says what the forecast is worth in rupees and where a lower error does not reach.
 
 ## 3. Conclusion
 

@@ -169,8 +169,9 @@ To open it, write the tables and point the report at them:
 uv run rtm-forecast export-bi --results <forecasts of the window> --holdout <forecasts of the holdout days>
 ```
 
-Then open `powerbi/RTM_Forecast.pbip` in Power BI Desktop, set the parameter `DataFolder` to the folder
-`data/processed/bi` (full path), and refresh. The tables hold prices per block, so they stay on your computer
+Then open `powerbi/RTM_Forecast.pbip` in Power BI Desktop (it runs on Windows only), set the parameter `DataFolder` to the
+folder `data/processed/bi` (full path), and refresh. [`docs/dashboard.md`](docs/dashboard.md) lists the measures, the data
+model and how I checked the pages against the Python figures. The tables hold prices per block, so they stay on your computer
 (`data/processed/` is ignored by git); the report files hold no data. The pages show means and shares only.
 
 ## Data
