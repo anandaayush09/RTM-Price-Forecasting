@@ -104,6 +104,7 @@ flowchart TD
 |---|---|
 | `src/rtm_forecast/` | the package: loaders, contracts, features, models, evaluation, significance tests, intervals, production fit, command line |
 | `app/` | the Streamlit app |
+| `powerbi/` | the Power BI report (model and pages as text files, no data) |
 | `config/`, `params.yaml` | holiday lists with their sources, all settings |
 | `notebooks/` | executed notebooks: audit, exploration, Phase 1 check, preprocessing, model comparison |
 | `scripts/` | the benchmark, significance, interval, model-card, final-model check and new-day check scripts (2020-21 and 2025-26), and the checks of Phase 1 |
@@ -145,6 +146,32 @@ The app listens on this computer only. With Docker, the data folder is mounted a
 docker compose run --rm cli fit
 docker compose up app                         # then open http://localhost:8501
 ```
+
+## The forecast in rupees: a Power BI report
+
+[`powerbi/`](powerbi/) holds a Power BI report that reads the forecasts of the 2025-26 window and of the 245 holdout
+days. It has four pages: an overview, where the error is (by model, cap state and part of the day), the intervals,
+and what a flexible load gains from the forecast. The load buys 1 MWh in each of its k cheapest blocks of the day,
+as ranked by a forecast, and I compare that with a flat profile, with the best choice in hindsight and with the
+choice made from yesterday's price. A seller does the same with the k dearest blocks. k and the side are slicers.
+
+![Value page of the report, holdout days, buying in 16 blocks](docs/figures/powerbi_value.png)
+
+On the holdout days a buyer who picks 16 blocks a day with the final model pays 1793.5 INR/MWh on average, against
+3630.2 for a flat profile, 1913.8 with yesterday's price and 1596.8 with perfect foresight. The final model captures
+90.3 percent of the possible saving, yesterday's price 84.4 percent. The report also shows that the final model is
+not better than the other tuned models at this task: they pick blocks of almost the same price. Section 2.10 of the
+[report](docs/report.md) gives the assumptions.
+
+To open it, write the tables and point the report at them:
+
+```
+uv run rtm-forecast export-bi --results <forecasts of the window> --holdout <forecasts of the holdout days>
+```
+
+Then open `powerbi/RTM_Forecast.pbip` in Power BI Desktop, set the parameter `DataFolder` to the folder
+`data/processed/bi` (full path), and refresh. The tables hold prices per block, so they stay on your computer
+(`data/processed/` is ignored by git); the report files hold no data. The pages show means and shares only.
 
 ## Data
 

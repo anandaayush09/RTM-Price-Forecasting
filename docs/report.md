@@ -770,6 +770,55 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   it is rare (this period), which fits the reason I built it. I would not claim it for another market or for a future
   with a very different cap pattern.
 
+### 2.10 What the forecast is worth in rupees, and a report to watch it
+
+* **Why.** A mean absolute error says little about a decision. A flexible load, for example a pump or a cold store,
+  can move its use to the cheap blocks of a day. I wanted to know what a better forecast of the 96 blocks is worth to it.
+* **What I did.** On each day the load needs 1 MWh in each of k blocks and chooses the k blocks with the lowest
+  forecast (a seller chooses the k with the highest). The forecast is the one that exists once the DAM results of the
+  day are known, so no input is used that is not available then. I compare the mean price of the chosen blocks with
+  four references: a flat profile (the mean of the day), perfect foresight (the best k blocks in hindsight), the same
+  block yesterday and the DAM price. The share of the possible saving that a forecast captures is
+  (flat - chosen) / (flat - perfect foresight). Only days with all 96 prices count: 242 of the 245 holdout days and all 60
+  test days. The code is in [`bi_export.py`](../src/rtm_forecast/bi_export.py) and has tests, and
+  [`powerbi/`](../powerbi/) holds the report that shows the results.
+* **Result, holdout days, k = 16**, in INR/MWh:
+
+    | Choice of blocks | Buying: mean price | Share of the saving | Selling: mean price | Share of the gain |
+    |---|---|---|---|---|
+    | Flat profile | 3630.2 | | 3630.2 | |
+    | Perfect foresight | 1596.8 | 100 % | 6977.9 | 100 % |
+    | Final model | 1793.5 | 90.3 % | 6608.2 | 89.0 % |
+    | CatBoost | 1794.7 | 90.3 % | 6624.9 | 89.5 % |
+    | Random forest (Phase 1) | 1784.6 | 90.8 % | 6613.9 | 89.1 % |
+    | DAM price | 1830.2 | 88.5 % | 6465.7 | 84.7 % |
+    | Same block yesterday | 1913.8 | 84.4 % | 6248.3 | 78.2 % |
+    | Same block last week | 1961.3 | 82.1 % | 6163.9 | 75.7 % |
+
+    Against yesterday's price the final model saves 120.3 INR/MWh when buying and gains 359.9 when selling. For a
+    load of 1 MW that moves its use to the 16 chosen blocks (4 MWh a day) the saving is about 481 INR a day. On the 60
+    test days the final model buys at 2019.9 against 2097.8 for yesterday's price (flat 6320.5, perfect foresight
+    1859.9), and captures 96.4 percent of the saving against 94.7 percent.
+
+    ![Value page of the report, holdout days, buying in 16 blocks](figures/powerbi_value.png)
+* **The report.** Four pages, one for each question I would ask when watching the model:
+
+    ![Overview page, holdout days](figures/powerbi_overview.png)
+    ![Page on where the error is, holdout days](figures/powerbi_errors.png)
+    ![Page on the intervals, holdout days](figures/powerbi_intervals.png)
+
+    The numbers in the report agree with the scripts: on the holdout days the overview shows an error of 817.5 and
+    the interval pages show 53.0 and 90.4 percent coverage, as in section 2.9.
+* **What it does not show.** The load is a price taker: its choice does not move the price, it has no ramp,
+  storage or comfort limits, and it can place its use in any block. A real load is less flexible, and the saving
+  shrinks. The final model is no better than the other tuned models at choosing blocks: for buying, the Phase 1
+  random forest is the cheapest on the holdout days by a small margin, and the differences between the tuned models
+  are below 1 percent. The advantage of the final model is its lower error and its handling of the cap, not the choice
+  of cheap blocks. For selling, many blocks sit at the cap, so the forecasts tie there. I broke these ties by the lower
+  ends of the intervals. I chose that rule after I had seen the results on both periods, because with ties broken by
+  block order the final model sold worse than CatBoost, so read the selling columns as a result with one choice made
+  after the fact. I did not test the differences between models for significance.
+
 ## 3. Conclusion
 
 On the 2025-26 window the same block yesterday is hard to beat: the tuned LightGBM and CatBoost models are 6 to 7
