@@ -110,7 +110,7 @@ flowchart TD
 | `scripts/` | the benchmark, significance, interval, model-card, final-model check and new-day check scripts (2020-21 and 2025-26), and the checks of Phase 1 |
 | `kaggle/` | the GPU notebook |
 | `tests/` | the tests |
-| `docs/` | the [report](docs/report.md), the [data card](docs/data_card.md) and the figures |
+| `docs/` | the [report](docs/report.md), the [data card](docs/data_card.md), the [model card](docs/model_card.md), the [Power BI page](docs/dashboard.md) and the figures |
 | `reports/` | data-quality reports (counts only) |
 | `results/` | results on the 2020-21 data, and the records of the check of Phase 1 |
 | `pipelines/`, `dvc.yaml`, `.dvc/` | the data pipeline for each data set |
