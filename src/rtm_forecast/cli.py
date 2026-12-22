@@ -9,6 +9,8 @@ and run ``clean-window``; the RTM prices of D are not there yet):
     rtm-forecast settle --day D           next day, after the prices of D are published
 
 ``fit`` is run again every day, and ``settle`` adds the forecast of D to the calibration table.
+
+    rtm-forecast export-bi --results DIR --holdout DIR    tables for the Power BI report
 """
 
 import argparse
@@ -18,7 +20,7 @@ from typing import cast
 
 import pandas as pd
 
-from rtm_forecast import iex_export, psp
+from rtm_forecast import bi_export, iex_export, psp
 from rtm_forecast.audit import build_report
 from rtm_forecast.calendar import load_holidays
 from rtm_forecast.config import (
@@ -215,6 +217,43 @@ def run_settle(params_path: Path, day: str) -> None:
     print(f"calibration table now holds {grown['date'].nunique()} days, last {day}")
 
 
+def run_export_bi(
+    params_path: Path, results: Path | None, holdout: Path | None, out: Path, k: list[int]
+) -> None:
+    """Write the tables of the Power BI report from forecasts already made, and print the cost
+    of a flexible load scheduled with each forecast (the numbers the report must show)."""
+    if results is None and holdout is None:
+        raise SystemExit("export-bi needs --results, --holdout or both")
+    production = load_production_params(params_path)
+    holidays = load_holidays(load_feature_params(params_path).holidays_path)
+    parts = []
+    if results is not None:
+        parts.append(bi_export.load_window_predictions(results))
+    if holdout is not None:
+        parts.append(bi_export.load_holdout_predictions(holdout))
+    fact = bi_export.fact_table(pd.concat(parts, ignore_index=True), production.price_cap)
+    tables = {
+        "fact_forecast": fact,
+        "dim_date": bi_export.date_table(fact, holidays),
+        "dim_block": bi_export.block_table(),
+        "dim_model": bi_export.model_table(sorted(fact["model"].unique())),
+        "dim_cap_state": bi_export.cap_state_table(),
+    }
+    bi_export.write_tables(tables, out)
+    print(f"wrote {len(fact)} forecast rows and {len(tables) - 1} dimension tables to {out}")
+    summary = pd.concat(
+        [
+            bi_export.value_summary(bi_export.flexible_load_cost(fact, size, side))
+            for side in ("buy", "sell")
+            for size in k
+        ],
+        ignore_index=True,
+    )
+    summary.to_csv(out / "flexible_load_check.csv", index=False)
+    with pd.option_context("display.width", 160, "display.max_rows", 200):
+        print(summary.round(3).to_string(index=False))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="rtm-forecast")
     commands = [
@@ -226,6 +265,7 @@ def main(argv: list[str] | None = None) -> None:
         "calibrate",
         "forecast",
         "settle",
+        "export-bi",
     ]
     parser.add_argument("command", choices=commands)
     parser.add_argument("--params", type=Path, default=Path("params.yaml"))
@@ -233,6 +273,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--before", help="fit: use only days before this one, YYYY-MM-DD")
     parser.add_argument("--days", type=int, default=WINDOW_DAYS, help="calibrate: days to forecast")
     parser.add_argument("--force", action="store_true", help="calibrate: replace the table")
+    parser.add_argument("--results", type=Path, help="export-bi: folder of the 2025-26 forecasts")
+    parser.add_argument("--holdout", type=Path, help="export-bi: folder of the holdout forecasts")
+    parser.add_argument("--out", type=Path, default=Path("data/processed/bi"), help="export-bi")
+    parser.add_argument(
+        "--k", type=int, nargs="+", default=[16, 24, 32], help="export-bi: flexible blocks"
+    )
     args = parser.parse_args(argv)
     if args.command in ("forecast", "settle") and not args.day:
         parser.error(f"{args.command} needs --day YYYY-MM-DD")
@@ -250,6 +296,8 @@ def main(argv: list[str] | None = None) -> None:
         run_calibrate(args.params, args.days, args.force)
     elif args.command == "forecast":
         run_forecast(args.params, args.day)
+    elif args.command == "export-bi":
+        run_export_bi(args.params, args.results, args.holdout, args.out, args.k)
     else:
         run_settle(args.params, args.day)
 

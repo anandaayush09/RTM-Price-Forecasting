@@ -1,0 +1,36 @@
+table dim_model
+
+	column model
+		dataType: string
+		sourceColumn: model
+		summarizeBy: none
+
+	column display_name
+		dataType: string
+		sourceColumn: display_name
+		sortByColumn: sort_order
+		summarizeBy: none
+
+	column family
+		dataType: string
+		sourceColumn: family
+		summarizeBy: none
+
+	column sort_order
+		dataType: int64
+		formatString: 0
+		sourceColumn: sort_order
+		summarizeBy: none
+
+	column is_final
+		dataType: boolean
+		sourceColumn: is_final
+		summarizeBy: none
+
+	partition dim_model = m
+		mode: import
+		source =
+			let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_model.parquet"))
+			in
+				Source

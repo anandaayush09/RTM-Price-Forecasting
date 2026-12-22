@@ -1,0 +1,15 @@
+relationship fact_to_dimension_1
+	fromColumn: fact_forecast.date
+	toColumn: dim_date.date
+
+relationship fact_to_dimension_2
+	fromColumn: fact_forecast.block
+	toColumn: dim_block.block
+
+relationship fact_to_dimension_3
+	fromColumn: fact_forecast.model
+	toColumn: dim_model.model
+
+relationship fact_to_dimension_4
+	fromColumn: fact_forecast.cap_state
+	toColumn: dim_cap_state.cap_state

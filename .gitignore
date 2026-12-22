@@ -11,3 +11,10 @@ dist/
 build/
 *.egg-info/
 .ipynb_checkpoints/
+
+# Power BI: never commit cached data or per-user settings
+powerbi/**/.pbi/
+powerbi/**/*.abf
+powerbi/**/localSettings.json
+powerbi/**/cache.abf
+*.pbix

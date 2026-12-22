@@ -1,0 +1,200 @@
+table fact_forecast
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column block
+		dataType: int64
+		formatString: 0
+		sourceColumn: block
+		summarizeBy: none
+
+	column model
+		dataType: string
+		sourceColumn: model
+		summarizeBy: none
+
+	column evaluation
+		dataType: string
+		sourceColumn: evaluation
+		summarizeBy: none
+
+	column period
+		dataType: string
+		sourceColumn: period
+		summarizeBy: none
+
+	column actual
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: actual
+		summarizeBy: none
+
+	column prediction
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: prediction
+		summarizeBy: none
+
+	column abs_error
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: abs_error
+		summarizeBy: none
+
+	column lo50
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: lo50
+		summarizeBy: none
+
+	column hi50
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: hi50
+		summarizeBy: none
+
+	column lo90
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: lo90
+		summarizeBy: none
+
+	column hi90
+		dataType: double
+		formatString: #,0.00
+		sourceColumn: hi90
+		summarizeBy: none
+
+	column actual_at_cap
+		dataType: boolean
+		sourceColumn: actual_at_cap
+		summarizeBy: none
+
+	column predicted_at_cap
+		dataType: boolean
+		sourceColumn: predicted_at_cap
+		summarizeBy: none
+
+	column cap_state
+		dataType: int64
+		formatString: 0
+		sourceColumn: cap_state
+		summarizeBy: none
+
+	column rank_in_day
+		dataType: int64
+		formatString: 0
+		sourceColumn: rank_in_day
+		summarizeBy: none
+
+	column actual_rank_in_day
+		dataType: int64
+		formatString: 0
+		sourceColumn: actual_rank_in_day
+		summarizeBy: none
+
+	column rank_high_in_day
+		dataType: int64
+		formatString: 0
+		sourceColumn: rank_high_in_day
+		summarizeBy: none
+
+	column actual_rank_high_in_day
+		dataType: int64
+		formatString: 0
+		sourceColumn: actual_rank_high_in_day
+		summarizeBy: none
+
+	/// Mean absolute error, INR/MWh
+	measure MAE = AVERAGE(fact_forecast[abs_error])
+		formatString: #,0.0
+
+	measure 'MAE of same block yesterday' = CALCULATE([MAE], ALL(dim_model), fact_forecast[model] = "naive_yesterday")
+		formatString: #,0.0
+
+	/// Below 1 is better than yesterday's price
+	measure 'rMAE vs yesterday' = DIVIDE([MAE], [MAE of same block yesterday])
+		formatString: 0.000
+
+	/// Share of the error removed
+	measure 'Error vs yesterday' = 1 - [rMAE vs yesterday]
+		formatString: 0.0%
+
+	measure 'Days better than yesterday' = COUNTROWS(FILTER(VALUES(dim_date[date]), [MAE] < [MAE of same block yesterday]))
+		formatString: 0
+
+	measure 'Days scored' = DISTINCTCOUNT(dim_date[date])
+		formatString: 0
+
+	measure 'Share of days better than yesterday' = DIVIDE([Days better than yesterday], [Days scored])
+		formatString: 0.0%
+
+	measure 'Blocks scored' = COUNTROWS(FILTER(fact_forecast, NOT ISBLANK(fact_forecast[actual])))
+		formatString: #,0
+
+	/// Share of published prices inside the 50 percent interval (target 50)
+	measure 'Coverage 50 percent' = DIVIDE(CALCULATE(COUNTROWS(FILTER(fact_forecast, fact_forecast[actual] >= fact_forecast[lo50] && fact_forecast[actual] <= fact_forecast[hi50])), ALL(dim_model), fact_forecast[model] = "cap_mixture"), CALCULATE(COUNTROWS(fact_forecast), ALL(dim_model), fact_forecast[model] = "cap_mixture", NOT ISBLANK(fact_forecast[lo50]), NOT ISBLANK(fact_forecast[actual])))
+		formatString: 0.0%
+
+	/// Share of published prices inside the 90 percent interval (target 90)
+	measure 'Coverage 90 percent' = DIVIDE(CALCULATE(COUNTROWS(FILTER(fact_forecast, fact_forecast[actual] >= fact_forecast[lo90] && fact_forecast[actual] <= fact_forecast[hi90])), ALL(dim_model), fact_forecast[model] = "cap_mixture"), CALCULATE(COUNTROWS(fact_forecast), ALL(dim_model), fact_forecast[model] = "cap_mixture", NOT ISBLANK(fact_forecast[lo90]), NOT ISBLANK(fact_forecast[actual])))
+		formatString: 0.0%
+
+	measure 'Width of 90 percent interval' = CALCULATE(AVERAGEX(fact_forecast, fact_forecast[hi90] - fact_forecast[lo90]), ALL(dim_model), fact_forecast[model] = "cap_mixture")
+		formatString: #,0
+
+	measure 'Cap called right' = CALCULATE(COUNTROWS(fact_forecast), fact_forecast[actual_at_cap] = TRUE(), fact_forecast[predicted_at_cap] = TRUE())
+		formatString: #,0
+
+	measure 'Cap called' = CALCULATE(COUNTROWS(fact_forecast), fact_forecast[predicted_at_cap] = TRUE(), NOT ISBLANK(fact_forecast[actual]))
+		formatString: #,0
+
+	measure 'Cap happened' = CALCULATE(COUNTROWS(fact_forecast), fact_forecast[actual_at_cap] = TRUE())
+		formatString: #,0
+
+	measure 'Cap share of blocks' = DIVIDE([Cap happened], [Blocks scored])
+		formatString: 0.0%
+
+	/// F1 of calling the cap: harmonic mean of precision and recall
+	measure 'Cap F1' = DIVIDE(2 * [Cap called right], [Cap called] + [Cap happened])
+		formatString: 0.000
+
+	measure Selling = SELECTEDVALUE('Buy or sell'[Side], "Buy") = "Sell"
+
+	/// Mean price of the day
+	measure 'Flat price' = CALCULATE(AVERAGE(fact_forecast[actual]), dim_date[complete_day] = TRUE())
+		formatString: #,0
+
+	/// Mean price of the k blocks picked with the forecast
+	measure 'Price of picked blocks' = VAR k = [Flexible blocks (k) value] RETURN IF([Selling], CALCULATE(AVERAGE(fact_forecast[actual]), dim_date[complete_day] = TRUE(), fact_forecast[rank_high_in_day] <= k), CALCULATE(AVERAGE(fact_forecast[actual]), dim_date[complete_day] = TRUE(), fact_forecast[rank_in_day] <= k))
+		formatString: #,0
+
+	measure 'Price with perfect foresight' = VAR k = [Flexible blocks (k) value] RETURN IF([Selling], CALCULATE(AVERAGE(fact_forecast[actual]), ALL(dim_model), fact_forecast[model] = "cap_mixture", dim_date[complete_day] = TRUE(), fact_forecast[actual_rank_high_in_day] <= k), CALCULATE(AVERAGE(fact_forecast[actual]), ALL(dim_model), fact_forecast[model] = "cap_mixture", dim_date[complete_day] = TRUE(), fact_forecast[actual_rank_in_day] <= k))
+		formatString: #,0
+
+	measure 'Price picked with yesterday price' = CALCULATE([Price of picked blocks], ALL(dim_model), fact_forecast[model] = "naive_yesterday")
+		formatString: #,0
+
+	/// Share of the possible gain over a flat profile that the forecast captures
+	measure 'Value captured' = DIVIDE(IF([Selling], [Price of picked blocks] - [Flat price], [Flat price] - [Price of picked blocks]), IF([Selling], [Price with perfect foresight] - [Flat price], [Flat price] - [Price with perfect foresight]))
+		formatString: 0.0%
+
+	/// INR per MWh
+	measure 'Gain vs yesterday per MWh' = IF([Selling], [Price of picked blocks] - [Price picked with yesterday price], [Price picked with yesterday price] - [Price of picked blocks])
+		formatString: #,0
+
+	/// INR per day for a load of 1 MW flexible over k blocks of 15 minutes
+	measure 'Gain vs yesterday per day for 1 MW' = [Gain vs yesterday per MWh] * [Flexible blocks (k) value] * 0.25
+		formatString: #,0
+
+	partition fact_forecast = m
+		mode: import
+		source =
+			let
+				Source = Parquet.Document(File.Contents(DataFolder & "\fact_forecast.parquet"))
+			in
+				Source

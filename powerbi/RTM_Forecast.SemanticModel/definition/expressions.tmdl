@@ -1,0 +1,2 @@
+/// Folder that holds the tables written by `rtm-forecast export-bi` (set it before the first refresh)
+expression DataFolder = "C:\path\to\data\processed\bi" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]

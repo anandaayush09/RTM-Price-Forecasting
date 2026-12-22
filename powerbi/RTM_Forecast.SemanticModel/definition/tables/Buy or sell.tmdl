@@ -1,0 +1,10 @@
+table 'Buy or sell'
+
+	column Side
+		dataType: string
+		sourceColumn: Side
+		summarizeBy: none
+
+	partition 'Buy or sell' = calculated
+		mode: import
+		source = DATATABLE("Side", STRING, {{"Buy"}, {"Sell"}})

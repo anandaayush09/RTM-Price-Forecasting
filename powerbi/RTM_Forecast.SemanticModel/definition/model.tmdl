@@ -1,0 +1,14 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+
+ref table fact_forecast
+ref table dim_date
+ref table dim_block
+ref table dim_model
+ref table dim_cap_state
+ref table 'Flexible blocks (k)'
+ref table 'Buy or sell'
+
+ref expression DataFolder

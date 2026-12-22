@@ -1,0 +1,39 @@
+table dim_block
+
+	column block
+		dataType: int64
+		formatString: 0
+		sourceColumn: block
+		summarizeBy: none
+
+	column start_time
+		dataType: string
+		sourceColumn: start_time
+		sortByColumn: block
+		summarizeBy: none
+
+	column hour
+		dataType: int64
+		formatString: 0
+		sourceColumn: hour
+		summarizeBy: none
+
+	column day_band
+		dataType: string
+		sourceColumn: day_band
+		sortByColumn: band_order
+		summarizeBy: none
+
+	column band_order
+		dataType: int64
+		formatString: 0
+		sourceColumn: band_order
+		summarizeBy: none
+
+	partition dim_block = m
+		mode: import
+		source =
+			let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_block.parquet"))
+			in
+				Source

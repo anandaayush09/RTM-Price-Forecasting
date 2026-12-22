@@ -1,0 +1,89 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "cov_state",
+  "position": {
+    "x": 660,
+    "y": 150,
+    "z": 5,
+    "width": 600,
+    "height": 270,
+    "tabOrder": 5
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_cap_state"
+                    }
+                  },
+                  "Property": "cap_state_name"
+                }
+              },
+              "queryRef": "dim_cap_state.cap_state_name"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_forecast"
+                    }
+                  },
+                  "Property": "Coverage 50 percent"
+                }
+              },
+              "queryRef": "fact_forecast.Coverage 50 percent"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_forecast"
+                    }
+                  },
+                  "Property": "Coverage 90 percent"
+                }
+              },
+              "queryRef": "fact_forecast.Coverage 90 percent"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Coverage by the model's view of the cap'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

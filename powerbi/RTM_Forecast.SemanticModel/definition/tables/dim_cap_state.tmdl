@@ -1,0 +1,21 @@
+table dim_cap_state
+
+	column cap_state
+		dataType: int64
+		formatString: 0
+		sourceColumn: cap_state
+		summarizeBy: none
+
+	column cap_state_name
+		dataType: string
+		sourceColumn: cap_state_name
+		sortByColumn: cap_state
+		summarizeBy: none
+
+	partition dim_cap_state = m
+		mode: import
+		source =
+			let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_cap_state.parquet"))
+			in
+				Source

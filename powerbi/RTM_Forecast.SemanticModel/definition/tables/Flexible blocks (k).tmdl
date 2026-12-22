@@ -1,0 +1,13 @@
+table 'Flexible blocks (k)'
+
+	column 'Flexible blocks (k)'
+		dataType: int64
+		sourceColumn: [Value]
+		summarizeBy: none
+
+	measure 'Flexible blocks (k) value' = SELECTEDVALUE('Flexible blocks (k)'[Flexible blocks (k)], 16)
+		formatString: 0
+
+	partition 'Flexible blocks (k)' = calculated
+		mode: import
+		source = GENERATESERIES(4, 48, 1)

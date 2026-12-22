@@ -1,0 +1,65 @@
+table dim_date
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column evaluation
+		dataType: string
+		sourceColumn: evaluation
+		summarizeBy: none
+
+	column period
+		dataType: string
+		sourceColumn: period
+		summarizeBy: none
+
+	column priced_blocks
+		dataType: int64
+		formatString: 0
+		sourceColumn: priced_blocks
+		summarizeBy: none
+
+	column complete_day
+		dataType: boolean
+		sourceColumn: complete_day
+		summarizeBy: none
+
+	column weekday
+		dataType: int64
+		formatString: 0
+		sourceColumn: weekday
+		summarizeBy: none
+
+	column weekday_name
+		dataType: string
+		sourceColumn: weekday_name
+		sortByColumn: weekday
+		summarizeBy: none
+
+	column is_holiday
+		dataType: boolean
+		sourceColumn: is_holiday
+		summarizeBy: none
+
+	column month
+		dataType: dateTime
+		formatString: mmm yyyy
+		sourceColumn: month
+		summarizeBy: none
+
+	column month_label
+		dataType: string
+		sourceColumn: month_label
+		sortByColumn: month
+		summarizeBy: none
+
+	partition dim_date = m
+		mode: import
+		source =
+			let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_date.parquet"))
+			in
+				Source
