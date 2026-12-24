@@ -157,6 +157,9 @@ choice made from yesterday's price. A seller does the same with the k dearest bl
 
 ![Value page of the report, holdout days, buying in 16 blocks](docs/figures/powerbi_value.png)
 
+All four pages are also in one file, for reading without Power BI Desktop:
+[powerbi_report.pdf](docs/figures/powerbi_report.pdf) (holdout days, buying in 16 blocks).
+
 On the holdout days a buyer who picks 16 blocks a day with the final model pays 1793.5 INR/MWh on average, against
 3630.2 for a flat profile, 1913.8 with yesterday's price and 1596.8 with perfect foresight. The final model captures
 90.3 percent of the possible saving, yesterday's price 84.4 percent. The report also shows that the final model is

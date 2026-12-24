@@ -77,6 +77,9 @@ data and no personal path can get into a commit.
 
 ## Pages
 
+The four pages as one file, for reading without Power BI Desktop: [powerbi_report.pdf](figures/powerbi_report.pdf)
+(holdout days, buying in 16 blocks).
+
 ![Overview, holdout days](figures/powerbi_overview.png)
 
 ![Where it errs, holdout days](figures/powerbi_errors.png)
