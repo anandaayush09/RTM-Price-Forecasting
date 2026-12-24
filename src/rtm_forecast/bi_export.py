@@ -20,10 +20,12 @@ import pandas as pd
 
 from rtm_forecast.calendar import calendar_features
 from rtm_forecast.dashboard import BLOCK_MINUTES
-from rtm_forecast.intervals import cap_state
+from rtm_forecast.intervals import cap_state, conformal_adjust
 
 INTERVAL_COLUMNS = ["lo50", "hi50", "lo90", "hi90"]
 FINAL_MODEL = "cap_mixture"
+# days before a day that teach the margin of its intervals (as in production.py)
+MARGIN_DAYS = 60
 
 # model key: display name, family, order on the charts
 MODELS = {
@@ -54,9 +56,36 @@ DAY_BANDS = [(0, "night"), (6, "morning"), (10, "solar hours"), (17, "evening")]
 STATE_NAMES = {0: "cap unlikely", 1: "cap possible", 2: "cap likely", 3: "cap called"}
 
 
-def load_window_predictions(folder: Path) -> pd.DataFrame:
+def corrected_intervals(raw: pd.DataFrame, point: pd.Series, cap: float) -> pd.DataFrame:
+    """The intervals of the final model as it publishes them: each day's raw ends moved by the
+    margin learned on the last ``MARGIN_DAYS`` days before it, separately for each cap state.
+
+    ``raw`` has ``date``, ``block``, ``actual`` and the raw ends; ``point`` is the point forecast
+    in the same order. Returns the frame with the corrected ends in place of the raw ones (missing
+    on the first days, which have too few earlier days) and ``state``, the cap state from the raw
+    ends, which is what the model knows when it forecasts."""
+    table = raw[["date", "block", "actual"]].assign(
+        state=cap_state(point.to_numpy(), raw["hi50"].to_numpy(), raw["hi90"].to_numpy(), cap)
+    )
+    out = table[["date", "block", "state"]].copy()
+    for tag in (50, 90):
+        ends = table.assign(lo=raw[f"lo{tag}"].to_numpy(), hi=raw[f"hi{tag}"].to_numpy())
+        done = conformal_adjust(ends, tag / 100, MARGIN_DAYS, cap=cap, group="state")
+        out = out.merge(
+            done[["date", "block", "lo_adj", "hi_adj"]].rename(
+                columns={"lo_adj": f"lo{tag}", "hi_adj": f"hi{tag}"}
+            ),
+            on=["date", "block"],
+            how="left",
+        )
+    return out
+
+
+def load_window_predictions(folder: Path, cap: float) -> pd.DataFrame:
     """Forecasts of the 2025-26 folds: one ``predictions_<model>.parquet`` per model, plus the
-    intervals of the final model from ``intervals_cap_mixture.parquet``."""
+    intervals of the final model from ``intervals_cap_mixture.parquet``. Those files hold the
+    raw ends of the mixture; the table gets the corrected ones, as ``scripts/intervals_window.py``
+    scores them and as the daily commands publish them."""
     parts = [
         pd.read_parquet(path)[["date", "block", "actual", "prediction", "model", "period"]]
         for path in sorted(folder.glob("predictions_*.parquet"))
@@ -64,14 +93,17 @@ def load_window_predictions(folder: Path) -> pd.DataFrame:
     if not parts:
         raise FileNotFoundError(f"no predictions_*.parquet in {folder}")
     frame = pd.concat(parts, ignore_index=True)
-    intervals = pd.read_parquet(folder / "intervals_cap_mixture.parquet")
-    final = frame["model"] == FINAL_MODEL
+    raw = pd.read_parquet(folder / "intervals_cap_mixture.parquet").sort_values(["date", "block"])
+    point = frame[frame["model"] == FINAL_MODEL].set_index(["date", "block"])["prediction"]
+    keys = pd.MultiIndex.from_frame(raw[["date", "block"]])
+    if point.reindex(keys).isna().any():
+        raise ValueError("intervals do not cover every forecast of the final model")
+    intervals = corrected_intervals(raw, pd.Series(point.reindex(keys).to_numpy()), cap)
     frame = frame.merge(
-        intervals[["date", "block", *INTERVAL_COLUMNS]].assign(model=FINAL_MODEL),
-        on=["date", "block", "model"],
-        how="left",
+        intervals.assign(model=FINAL_MODEL), on=["date", "block", "model"], how="left"
     )
-    if frame.loc[final.to_numpy(), "lo90"].isna().any():
+    final = (frame["model"] == FINAL_MODEL).to_numpy()
+    if frame.loc[final, "state"].isna().any():
         raise ValueError("intervals do not cover every forecast of the final model")
     return frame.assign(evaluation="2025-26")
 
@@ -86,6 +118,7 @@ def load_holdout_predictions(folder: Path) -> pd.DataFrame:
             actual=loop["rtm_price"],
             prediction=loop["point"],
             model=FINAL_MODEL,
+            state=loop["state"],
             **{name: loop[name] for name in INTERVAL_COLUMNS},
         )
     ]
@@ -123,7 +156,9 @@ def fact_table(predictions: pd.DataFrame, cap: float) -> pd.DataFrame:
 
     ``cap_state`` is the final model's view of the block (see ``intervals.cap_state``) and is
     shared by every model on that block, so errors of all models can be split by it. It is
-    missing where the final model had no interval (the first days of the holdout)."""
+    taken from the ``state`` column of the final model's rows when there is one (the state from
+    its raw interval ends) and is missing where the final model had no corrected interval (the
+    first 14 days of each series)."""
     frame = predictions.reset_index(drop=True).copy()
     frame["date"] = pd.to_datetime(frame["date"])
     duplicated = frame.duplicated(["evaluation", "model", "date", "block"])
@@ -141,13 +176,17 @@ def fact_table(predictions: pd.DataFrame, cap: float) -> pd.DataFrame:
     frame["actual_rank_high_in_day"] = _rank_in_day(frame, "actual", True)
     final = frame[frame["model"] == FINAL_MODEL]
     has_band = final["hi90"].notna()
-    states = pd.Series(np.nan, index=final.index)
-    states[has_band] = cap_state(
-        final.loc[has_band, "prediction"].to_numpy(),
-        final.loc[has_band, "hi50"].to_numpy(),
-        final.loc[has_band, "hi90"].to_numpy(),
-        cap,
-    )
+    if "state" in frame.columns:
+        # the state the model had when it forecast the block (from its raw interval ends)
+        states = final["state"].where(has_band)
+    else:
+        states = pd.Series(np.nan, index=final.index)
+        states[has_band] = cap_state(
+            final.loc[has_band, "prediction"].to_numpy(),
+            final.loc[has_band, "hi50"].to_numpy(),
+            final.loc[has_band, "hi90"].to_numpy(),
+            cap,
+        )
     state_of_block = final[["evaluation", "date", "block"]].assign(cap_state=states)
     frame = frame.merge(state_of_block, on=["evaluation", "date", "block"], how="left")
     frame["cap_state"] = frame["cap_state"].astype("Int64")

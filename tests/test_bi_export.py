@@ -160,6 +160,7 @@ def test_holdout_loader_turns_the_reference_columns_into_models(tmp_path: Path) 
         hi50=np.nan,
         lo90=np.nan,
         hi90=np.nan,
+        state=np.nan,
         rtm_price_lag1d=5000.0,
         rtm_price_lag7d=5100.0,
         dam_price=prices["actual"] + 50,
@@ -222,3 +223,64 @@ def test_rejects_an_unknown_side() -> None:
     fact = bi_export.fact_table(_predictions(), CAP)
     with pytest.raises(ValueError, match="side"):
         bi_export.flexible_load_cost(fact, 8, "hold")
+
+
+def _window_files(folder: Path, days: int) -> None:
+    """Forecasts of the final model whose raw intervals are far too narrow, for ``days`` days."""
+    blocks = np.arange(1, 97)
+    rows = []
+    for number, day in enumerate(pd.date_range("2026-03-01", periods=days)):
+        wiggle = 100 * np.sin(blocks + number)
+        rows.append(
+            pd.DataFrame(
+                {"date": day, "block": blocks, "actual": 4000 + wiggle, "prediction": 4000.0}
+            )
+        )
+    frame = pd.concat(rows, ignore_index=True).assign(model="cap_mixture", fold=1, period="test")
+    frame.to_parquet(folder / "predictions_cap_mixture.parquet", index=False)
+    frame[["date", "block", "actual"]].assign(
+        lo50=3995.0, hi50=4005.0, lo90=3990.0, hi90=4010.0, fold=1, period="test"
+    ).to_parquet(folder / "intervals_cap_mixture.parquet", index=False)
+
+
+def test_window_loader_publishes_the_corrected_intervals(tmp_path: Path) -> None:
+    _window_files(tmp_path, 20)
+
+    frame = bi_export.load_window_predictions(tmp_path, CAP)
+
+    days = sorted(frame["date"].unique())
+    early = frame[frame["date"] < days[14]]
+    late = frame[frame["date"] >= days[15]]
+    # too few earlier days to learn a margin: no corrected interval, but the state is known
+    assert early[["lo90", "hi90"]].isna().all().all()
+    assert (early["state"] == 0).all()
+    # the raw ends are 10 and 20 wide while the prices move by up to 100: the margin widens them
+    assert (late["hi90"] - late["lo90"] > 100).all()
+    assert (late["lo90"] <= late["lo50"]).all() and (late["hi50"] <= late["hi90"]).all()
+
+
+def test_the_state_comes_from_the_raw_ends_not_the_corrected_ones(tmp_path: Path) -> None:
+    frame = bi_export.load_holdout_predictions(_holdout_folder(tmp_path, state=1.0))
+    fact = bi_export.fact_table(frame, CAP)
+    final = fact[(fact["model"] == "cap_mixture") & (fact["actual"] < CAP - 1000)]
+
+    # the corrected upper end of the 90 percent interval is below the cap, the model's state is 1
+    assert len(final) > 0 and (final["hi90"] < CAP).all()
+    assert (final["cap_state"] == 1).all()
+
+
+def _holdout_folder(folder: Path, state: float) -> Path:
+    prices = _prices()
+    loop = prices.rename(columns={"actual": "rtm_price"}).assign(
+        point=prices["actual"],
+        lo50=prices["actual"] - 100,
+        hi50=prices["actual"] + 100,
+        lo90=prices["actual"] - 300,
+        hi90=prices["actual"] + 300,
+        state=state,
+        rtm_price_lag1d=5000.0,
+        rtm_price_lag7d=5100.0,
+        dam_price=prices["actual"] + 50,
+    )
+    loop.to_parquet(folder / "holdout_forecasts.parquet", index=False)
+    return folder

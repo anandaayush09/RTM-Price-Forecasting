@@ -228,7 +228,7 @@ def run_export_bi(
     holidays = load_holidays(load_feature_params(params_path).holidays_path)
     parts = []
     if results is not None:
-        parts.append(bi_export.load_window_predictions(results))
+        parts.append(bi_export.load_window_predictions(results, production.price_cap))
     if holdout is not None:
         parts.append(bi_export.load_holdout_predictions(holdout))
     fact = bi_export.fact_table(pd.concat(parts, ignore_index=True), production.price_cap)
