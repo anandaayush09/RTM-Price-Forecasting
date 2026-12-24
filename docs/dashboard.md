@@ -105,10 +105,18 @@ compared it with the page, on the holdout days unless it says otherwise.
 | Selling, k = 16: share captured by the final model, CatBoost, yesterday's price | 89.0, 89.5, 78.2 percent | the same |
 | Selling, k = 16: gain over yesterday's price per MWh | 359.9 | 360 |
 | Test days, buying, k = 16: flat, perfect foresight, final model, yesterday | 6320.5, 1859.9, 2019.9, 2097.8 | 6,321, 1,860, 2,020, 2,098 |
+| Test days, overview: MAE, rMAE, days better than yesterday, cap F1, share at the cap | 736.0, 0.853, 44 of 60, 0.923, 46.6 percent | the same |
+| Test days, MAE of each of the 15 models | 736.0 (final) to 1929.0 (last week) | the same, to one decimal |
+| Test days, coverage 50 and 90 percent, width of the 90 percent interval | 71.5 and 92.2 percent, 2741.4 | 71.5 and 92.2 percent, 2,741 |
+| Holdout, selling, k = 24: gain over yesterday's price per MWh, per day for 1 MW | 307.3, about 1,844 INR | 307, 1,844 |
+| Holdout, selling, k = 24: share captured, final model, CatBoost, DAM price, yesterday's price, last week | 91.3, 91.1, 88.5, 79.8, 78.5 percent | the same |
+| Holdout, selling, k = 32: perfect foresight, gain over yesterday's price per MWh, per day for 1 MW | 5738, 226.3, about 1,810 INR | 5,738, 226, 1,810 |
+| Holdout, selling, k = 32: share captured, final model, CatBoost, LightGBM, DAM price, yesterday's price, last week | 92.0, 91.6, 92.1, 90.5, 81.3, 80.7 percent | the same |
 
-Filters I tried: the period on the overview, error, interval and value pages for the holdout days, and on the value page
-for the test days; buy and sell; k = 16. I did not compare the overview, error and interval pages for the 2025-26 test
-days, or k = 24 and 32, with Python, so I do not vouch for those views.
+Filters I tried: the period on the overview, error, interval and value pages for the holdout days, and on every page for the
+test days; buy and sell; k = 16, and k = 24 and 32 for selling on the holdout days. I did not compare buying with k = 24 or 32
+in Power BI. The bars by cap state on the interval page I compared by eye with the values of the report (table R8),
+not figure by figure.
 
 ## What it does not do
 
