@@ -5,16 +5,23 @@ import pandas as pd
 from scipy import stats
 
 
-def diebold_mariano(loss_a: np.ndarray, loss_b: np.ndarray) -> tuple[float, float]:
+def diebold_mariano(loss_a: np.ndarray, loss_b: np.ndarray, lags: int = 0) -> tuple[float, float]:
     """Diebold-Mariano test on daily losses for one-day-ahead forecasts.
 
     ``loss_a`` and ``loss_b`` hold one loss per day (here the day's mean absolute error). The
     statistic uses the Harvey, Leybourne and Newbold small-sample correction. The p-value is
     one-sided: a small value means model A has the lower loss. Returns (statistic, p-value).
+
+    The test takes the daily differences as uncorrelated. With ``lags`` above 0 their variance
+    also counts the correlation between days up to that many days apart (Newey-West weights).
     """
     difference = np.asarray(loss_a) - np.asarray(loss_b)
     n = len(difference)
     variance = float(np.var(difference, ddof=1))
+    centred = difference - difference.mean()
+    for k in range(1, min(lags, n - 1) + 1):
+        covariance = float(centred[k:] @ centred[:-k]) / (n - 1)
+        variance += 2.0 * (1.0 - k / (lags + 1)) * covariance
     if variance == 0.0:
         mean = float(np.mean(difference))
         if mean == 0.0:

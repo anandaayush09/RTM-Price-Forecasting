@@ -2,7 +2,8 @@
 
 Information available when day D is forecast: everything published up to the end of day D - 1,
 and the day-ahead market (DAM) results for day D. RTM prices, RTM bids and demand of day D are
-not available.
+not available. Demand is lagged like the prices here, because when the source of the 2020-21 demand
+published it is not known. The 2025-26 inputs (``window_features``) lag demand further.
 """
 
 from datetime import date
@@ -51,7 +52,9 @@ def _long(matrix: pd.DataFrame, name: str) -> pd.Series:
     return pd.Series(matrix.to_numpy().ravel(), index=index, name=name)
 
 
-def feature_groups(params: FeatureParams) -> dict[str, list[str]]:
+def feature_groups(
+    params: FeatureParams, demand_lags: tuple[int, ...] | None = None
+) -> dict[str, list[str]]:
     lags = params.lags_days
     return {
         "calendar": ["block", "weekday", "is_holiday"],
@@ -60,12 +63,15 @@ def feature_groups(params: FeatureParams) -> dict[str, list[str]]:
         "rtm_lags": [f"{c}_lag{d}d" for c in RTM_COLUMNS for d in lags]
         + ["rtm_price_prev_day_mean", "rtm_price_prev_day_std"],
         "spread_lag": ["rtm_dam_spread_lag1d"],
-        "demand_lags": [f"demand_lag{d}d" for d in lags],
+        "demand_lags": [f"demand_lag{d}d" for d in demand_lags or lags],
     }
 
 
 def build_features(
-    clean: pd.DataFrame, params: FeatureParams, holidays: frozenset[date]
+    clean: pd.DataFrame,
+    params: FeatureParams,
+    holidays: frozenset[date],
+    demand_lags: tuple[int, ...] | None = None,
 ) -> pd.DataFrame:
     """One row per (day, block) with the target ``rtm_price`` and the inputs known beforehand.
 
@@ -114,7 +120,7 @@ def build_features(
         columns.append(_long(block, name))
     columns.append(_long(previous - _lagged(dam, 1), "rtm_dam_spread_lag1d"))
     demand = _day_matrix(filled, "demand")
-    for days in params.lags_days:
+    for days in demand_lags or params.lags_days:
         columns.append(_long(_lagged(demand, days), f"demand_lag{days}d"))
 
     table = pd.concat(columns, axis=1).reset_index()
@@ -132,5 +138,5 @@ def build_features(
     first_day = table["date"].min() + pd.Timedelta(days=params.min_history_days)
     table = table[table["date"] >= first_day].reset_index(drop=True)
     ordered = ["date", "timestamp", "rtm_price", "target_observed"]
-    ordered += [name for names in feature_groups(params).values() for name in names]
+    ordered += [name for names in feature_groups(params, demand_lags).values() for name in names]
     return pd.DataFrame(table[ordered])

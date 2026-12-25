@@ -12,6 +12,7 @@ from rtm_forecast.production import (
     Spec,
     fit_production,
     forecast_day,
+    save_calibration,
     update_calibration,
 )
 
@@ -181,7 +182,30 @@ def test_calibration_grows_by_one_day_with_the_forecast_as_it_was_made(
     np.testing.assert_array_equal(added["actual"], day["rtm_price"])
     np.testing.assert_array_equal(added["point"], forecast["point"])
     np.testing.assert_array_equal(added["hi90"], forecast["raw_hi90"])
-    with pytest.raises(ValueError, match="already in the calibration"):
-        update_calibration(grown, forecast, prices)
+    pd.testing.assert_frame_equal(update_calibration(grown, forecast, prices), grown)
+    half = prices.assign(rtm_price=prices["rtm_price"].where(prices["block"] <= 48))
+    partial = update_calibration(calibration, forecast, half)
+    assert partial.loc[partial["date"] == "2026-03-05", "actual"].notna().sum() == 48
+    # a later forecast of the same day does not replace the stored one
+    other = forecast.assign(point=forecast["point"] + 1.0)
+    pd.testing.assert_frame_equal(update_calibration(partial, other, prices), grown)
     with pytest.raises(ValueError, match="do not cover"):
         update_calibration(calibration, forecast, prices.iloc[:50])
+
+
+def test_a_stopped_write_leaves_the_old_calibration_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, model: ProductionModel
+) -> None:
+    path = tmp_path / "calibration.parquet"
+    table = _calibration(model, _days(20, 2, "2026-02-01"))
+    save_calibration(table, path)
+
+    def stopped(self: pd.DataFrame, target: Path, **options: object) -> None:
+        Path(target).write_bytes(b"half a file")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        save_calibration(table, path)
+    monkeypatch.undo()
+    pd.testing.assert_frame_equal(pd.read_parquet(path), table)

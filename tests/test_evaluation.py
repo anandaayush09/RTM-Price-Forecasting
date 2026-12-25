@@ -155,3 +155,18 @@ def test_calibration_error_is_zero_for_exact_frequencies_and_large_when_overconf
     assert expected_calibration_error(outcome, probability) == pytest.approx(0.0)
     sure = np.ones(10)
     assert expected_calibration_error(np.array([1] * 5 + [0] * 5), sure) == pytest.approx(0.5)
+
+
+def test_correlated_days_make_the_accuracy_test_more_careful() -> None:
+    # model A is better on average, and good and bad days come in runs of five
+    difference = np.tile([-4.0, -4.0, -4.0, -4.0, -4.0, 2.0, 2.0, 2.0, 2.0, 2.0], 6)
+    zero = np.zeros(len(difference))
+    plain = diebold_mariano(difference, zero)
+    assert diebold_mariano(difference, zero, lags=0) == plain
+    assert plain[1] < diebold_mariano(difference, zero, lags=4)[1] < 0.5
+    # one lag by hand: the variance of the mean also counts the covariance of neighbouring days
+    n = len(difference)
+    centred = difference - difference.mean()
+    variance = np.var(difference, ddof=1) + float(centred[1:] @ centred[:-1]) / (n - 1)
+    expected = difference.mean() / np.sqrt(variance / n) * np.sqrt((n - 1) / n)
+    np.testing.assert_allclose(diebold_mariano(difference, zero, lags=1)[0], expected)

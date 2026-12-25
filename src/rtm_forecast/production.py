@@ -11,7 +11,8 @@ load. Nothing is pickled.
 
 The margins need the forecasts of the last days as they were made, together with the prices that
 were then published (the calibration table). It starts from the backtest and grows by one day each
-time ``update_calibration`` is given the published prices of a forecast day.
+time ``update_calibration`` is given the published prices of a forecast day. A day whose prices
+were only partly published can be given again later; only the missing prices are filled then.
 """
 
 import hashlib
@@ -263,18 +264,32 @@ def update_calibration(
     """Add a forecast day to the calibration table once its prices are published.
 
     ``forecast`` is the result of ``forecast_day`` and ``prices`` has ``date``, ``block`` and
-    ``rtm_price`` (NaN where nothing was published). The forecast is stored as it was made.
+    ``rtm_price`` (NaN where nothing was published). The forecast is stored as it was made. If the
+    day is already in the table, only its missing prices are filled and the stored forecast stays.
     """
     day = pd.DatetimeIndex(forecast["date"]).unique()
     if len(day) != 1:
         raise ValueError("one forecast day at a time")
-    if (calibration["date"] == day[0]).any():
-        raise ValueError(f"{day[0]:%Y-%m-%d} is already in the calibration table")
     known = prices.set_index(["date", "block"])["rtm_price"]
     keys = pd.MultiIndex.from_frame(forecast[["date", "block"]])
     if not keys.isin(known.index).all():
         raise ValueError("the prices do not cover every forecast block")
+    stored = calibration["date"] == day[0]
+    if stored.any():
+        table = calibration.copy()
+        theirs = pd.MultiIndex.from_frame(table.loc[stored, ["date", "block"]])
+        latest = pd.Series(known.reindex(theirs).to_numpy(), index=table.index[stored])
+        table.loc[stored, "actual"] = table.loc[stored, "actual"].fillna(latest)
+        return table
     added = forecast[["date", "block", "point"]].assign(actual=known.reindex(keys).to_numpy())
     for name in RAW_COLUMNS[1:]:
         added[name] = forecast[f"raw_{name}"].to_numpy()
     return pd.concat([calibration, added[CALIBRATION_COLUMNS]], ignore_index=True)
+
+
+def save_calibration(table: pd.DataFrame, path: Path) -> None:
+    """Write the table to a temporary file and swap it in, so a stopped run leaves the old one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    table.to_parquet(temporary, index=False)
+    temporary.replace(path)

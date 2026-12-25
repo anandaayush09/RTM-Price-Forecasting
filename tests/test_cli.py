@@ -102,12 +102,48 @@ def test_fit_calibrate_forecast_and_settle_one_day(
 
     with pytest.raises(SystemExit, match="no RTM prices"):
         main(["settle", "--day", f"{last:%Y-%m-%d}", *args])
+    record = json.loads(
+        (folder / "forecasts" / f"forecast_{last:%Y-%m-%d}.json").read_text(encoding="utf-8")
+    )
+    assert record["model_trained_until"] == f"{last - pd.Timedelta(days=1):%Y-%m-%d}"
+    assert record["previous_day_blocks_missing"] == 0 and record["made_at"].endswith("+05:30")
+    inputs = pd.read_csv(folder / "forecasts" / f"inputs_{last:%Y-%m-%d}.csv")
+    assert len(inputs) == 96 and "demand_lag2d" in inputs.columns
+
+    # a first run with only half of the day published, a second one with all of it
+    part = full.assign(
+        rtm_price=full["rtm_price"].mask((full["date"] == last) & (full["block"] > 48))
+    )
+    part.to_parquet(folder / "window.parquet", index=False)
+    main(["settle", "--day", f"{last:%Y-%m-%d}", *args])
+    assert "has prices for 48 of 96 blocks" in capsys.readouterr().out
     full.to_parquet(folder / "window.parquet", index=False)
     main(["settle", "--day", f"{last:%Y-%m-%d}", *args])
-    assert pd.read_parquet(folder / "calibration.parquet")["date"].nunique() == 16
-    with pytest.raises(SystemExit, match="already in the calibration"):
-        main(["settle", "--day", f"{last:%Y-%m-%d}", *args])
+    settled = pd.read_parquet(folder / "calibration.parquet")
+    assert settled["date"].nunique() == 16
+    assert settled.loc[settled["date"] == last, "actual"].notna().all()
+    main(["settle", "--day", f"{last:%Y-%m-%d}", *args])
+    pd.testing.assert_frame_equal(pd.read_parquet(folder / "calibration.parquet"), settled)
     assert "calibration table now holds 16 days" in capsys.readouterr().out
+
+
+def test_forecast_stops_when_the_day_before_is_incomplete(
+    production: tuple[Path, Path, pd.DataFrame],
+) -> None:
+    params_file, folder, full = production
+    last = pd.Timestamp(date(2026, 6, 1) + timedelta(days=DAYS - 1))
+    gap = (full["date"] == last - pd.Timedelta(days=1)) & (full["block"] > 90)
+    full.assign(rtm_price=full["rtm_price"].mask(gap)).to_parquet(
+        folder / "window.parquet", index=False
+    )
+    args = ["--params", str(params_file)]
+    main(["fit", "--before", f"{last:%Y-%m-%d}", *args])
+    main(["calibrate", "--days", "15", *args])
+    with pytest.raises(SystemExit, match="6 of 96 RTM prices"):
+        main(["forecast", "--day", f"{last:%Y-%m-%d}", *args])
+    assert not (folder / "forecasts").exists()
+    main(["forecast", "--day", f"{last:%Y-%m-%d}", "--allow-missing", *args])
+    assert (folder / "forecasts" / f"forecast_{last:%Y-%m-%d}.csv").exists()
 
 
 def test_forecast_needs_the_model_to_match_the_settings_and_the_day_to_exist(

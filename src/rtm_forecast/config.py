@@ -52,6 +52,7 @@ class FeatureParams:
     asinh_train_days: int
     holidays_path: Path
     stale_min_blocks: int
+    window_demand_lags_days: tuple[int, ...]
 
 
 def load_feature_params(path: Path = Path("params.yaml")) -> FeatureParams:
@@ -70,6 +71,9 @@ def load_feature_params(path: Path = Path("params.yaml")) -> FeatureParams:
         asinh_train_days=int(section["asinh_train_days"]),
         holidays_path=Path(section["holidays_path"]),
         stale_min_blocks=int(settings["data"]["stale_min_blocks"]),
+        window_demand_lags_days=tuple(
+            int(d) for d in settings["window_features"]["demand_lags_days"]
+        ),
     )
 
 
