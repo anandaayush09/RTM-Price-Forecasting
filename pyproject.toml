@@ -21,6 +21,7 @@ app = [
     "streamlit>=1.67",
 ]
 dev = [
+    "duckdb>=2.0.1",
     "dvc>=3.67.1",
     "mypy>=1.11",
     "openpyxl>=3.1.5",
