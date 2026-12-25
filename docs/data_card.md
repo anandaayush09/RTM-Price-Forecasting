@@ -50,6 +50,22 @@ prices per block from them are published here; the report gives scores and summa
 * Prices are in INR/MWh and the exchange price cap is 10000. Bid and volume columns are in MW, which I judged
   from their size. Demand is in MW.
 
+## When each input is published
+
+Day D is forecast before bidding for its first block opens, at 22:45 on D - 1 (bidding closes at 23:00; RTM
+timetable as quoted in the CERC staff paper of April 2026). Every input of the 2025-26 model has to be out by then.
+
+| Input | Source | Newest day used | When it is out |
+|---|---|---|---|
+| Block, weekday, holiday | holiday lists | D | known in advance |
+| DAM price and bids | IEX day-ahead market | D | in the afternoon of D - 1 (I have not read the official timetable) |
+| RTM price and bids | IEX real-time market | D - 1 | by 22:45 on D - 1, when the last session of that day has cleared |
+| Demand, wind, solar, net demand | Grid-India daily report | D - 2 | the day after: 9.0 to 19.2 hours after the day ended on the 363 reports of the window |
+
+The report on D - 1 is posted on the morning of D, after bidding has closed, which is why demand, wind and solar
+are two days old. `src/rtm_forecast/window_features.py` holds the same table as code, and a test checks every
+input group against it. The 2020-21 demand came from another website, and I do not know when it was published.
+
 ## What I did to the data
 
 * **Grid.** The 2025-26 tables are joined onto a full grid of 96 blocks per day. Nothing is interpolated at this

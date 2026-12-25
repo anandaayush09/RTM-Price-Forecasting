@@ -17,8 +17,8 @@ from rtm_forecast.psp import parse_timeseries
 from rtm_forecast.splits import Periods, rolling_folds
 from rtm_forecast.window import build_window
 from rtm_forecast.window_features import (
-    EXTRA_GROUPS,
     build_window_features,
+    extra_groups,
     one_demand_definition,
     window_feature_groups,
 )
@@ -68,7 +68,7 @@ def test_extra_inputs_exist_and_a_day_never_sees_itself(
     window = _window()
     features = build_window_features(window, feature_params, holidays)
     columns = sum(window_feature_groups(feature_params).values(), [])
-    assert set(sum(EXTRA_GROUPS.values(), [])) <= set(columns)
+    assert set(sum(extra_groups(feature_params).values(), [])) <= set(columns)
     assert features["date"].min() == pd.Timestamp(FIRST) + pd.Timedelta(
         days=feature_params.min_history_days
     )
@@ -84,8 +84,10 @@ def test_extra_inputs_exist_and_a_day_never_sees_itself(
         features.loc[same_day, lagged].reset_index(drop=True),
         after.loc[after["date"] <= changed_day, lagged].reset_index(drop=True),
     )
-    next_day = features["date"] == changed_day + pd.Timedelta(days=1)
-    assert not np.allclose(features.loc[next_day, "wind_lag1d"], after.loc[next_day, "wind_lag1d"])
+    two_later = features["date"] == changed_day + pd.Timedelta(days=2)
+    assert not np.allclose(
+        features.loc[two_later, "wind_lag2d"], after.loc[two_later, "wind_lag2d"]
+    )
     assert np.isfinite(features["dam_bid_ratio"]).all()
 
 

@@ -34,6 +34,12 @@ features:
   asinh_train_days: 90
   holidays_path: config/holidays.yaml
 
+# Lags of demand, wind, solar and net demand in the 2025-26 inputs (the RTM lags stay as above). The daily report
+# of a day is posted the next morning, after bidding for the first session of the next day has closed, so day D - 1
+# is not available for day D. The 2020-21 inputs are not changed.
+window_features:
+  demand_lags_days: [2, 7]
+
 experiment:
   # Chronological split of the feature days. Test days are the last ones and are not looked at until
   # every choice has been made on the validation days.

@@ -8,15 +8,19 @@ and run ``clean-window``; the RTM prices of D are not there yet):
     rtm-forecast forecast --day D         point forecast and intervals, one csv per day
     rtm-forecast settle --day D           next day, after the prices of D are published
 
-``fit`` is run again every day, and ``settle`` adds the forecast of D to the calibration table.
+``fit`` is run again every day, and ``settle`` adds the forecast of D to the calibration table; run
+it again if some prices of D were not published yet. ``forecast`` needs all RTM prices of D - 1
+(``--allow-missing`` for blocks the exchange never published) and keeps the inputs it used.
 
     rtm-forecast export-bi --results DIR --holdout DIR    tables for the Power BI report
 """
 
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import cast
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -40,6 +44,7 @@ from rtm_forecast.production import (
     build_calibration,
     fit_production,
     forecast_day,
+    save_calibration,
     update_calibration,
 )
 from rtm_forecast.transforms import AsinhTransform, choose_scale
@@ -163,13 +168,13 @@ def run_calibrate(params_path: Path, days: int, force: bool) -> None:
     features = _window_features(params_path)
     published = features[features["target_observed"]]["date"].drop_duplicates().sort_values()
     table = build_calibration(features, spec, [pd.Timestamp(d) for d in published.tail(days)])
-    production.calibration_path.parent.mkdir(parents=True, exist_ok=True)
-    table.to_parquet(production.calibration_path, index=False)
+    save_calibration(table, production.calibration_path)
     print(f"wrote {table['date'].nunique()} days to {production.calibration_path}")
 
 
-def run_forecast(params_path: Path, day: str) -> None:
-    """Forecast one day with the saved model; the day needs its DAM results and demand."""
+def run_forecast(params_path: Path, day: str, allow_missing: bool) -> None:
+    """Forecast one day with the saved model; the day needs its DAM results, and the day before
+    it its RTM prices. The forecast, its input rows and the time it was made are written."""
     production, spec = _spec(params_path)
     target = pd.Timestamp(day)
     model = ProductionModel.load(production.model_dir)
@@ -186,6 +191,15 @@ def run_forecast(params_path: Path, day: str) -> None:
     rows = features[features["date"] == target]
     if rows.empty:
         raise SystemExit(f"{day} is not in the window table; set window.end and run clean-window")
+    previous = target - pd.Timedelta(days=1)
+    window = pd.read_parquet(load_window_params(params_path).clean_path)
+    published = window.loc[window["date"] == previous, "rtm_price"].notna().sum()
+    missing = BLOCKS_PER_DAY - int(published)
+    if missing and not allow_missing:
+        raise SystemExit(
+            f"{missing} of {BLOCKS_PER_DAY} RTM prices of {previous:%Y-%m-%d} are not in the "
+            "window table; load the whole day, or add --allow-missing if never published"
+        )
     calibration = pd.read_parquet(production.calibration_path)
     try:
         result = forecast_day(model, rows.assign(rtm_price=float("nan")), calibration)
@@ -194,6 +208,21 @@ def run_forecast(params_path: Path, day: str) -> None:
     production.forecast_dir.mkdir(parents=True, exist_ok=True)
     path = production.forecast_dir / f"forecast_{day}.csv"
     result.to_csv(path, index=False)
+    columns = list(model.spec.columns)
+    rows[["date", "block", *columns]].to_csv(
+        production.forecast_dir / f"inputs_{day}.csv", index=False
+    )
+    used = calibration.loc[calibration["date"] < target, "date"].max()
+    record = {
+        "made_at": datetime.now(ZoneInfo("Asia/Kolkata")).isoformat(timespec="seconds"),
+        "model_trained_until": model.trained_until.isoformat(),
+        "calibration_until": f"{used:%Y-%m-%d}",
+        "previous_day_blocks_missing": missing,
+        "missing_input_values": int(rows[columns].isna().sum().sum()),
+    }
+    (production.forecast_dir / f"forecast_{day}.json").write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"wrote {len(result)} blocks to {path}")
 
 
@@ -213,8 +242,12 @@ def run_settle(params_path: Path, day: str) -> None:
         grown = update_calibration(calibration, forecast, prices)
     except ValueError as error:
         raise SystemExit(str(error)) from error
-    grown.to_parquet(production.calibration_path, index=False)
-    print(f"calibration table now holds {grown['date'].nunique()} days, last {day}")
+    save_calibration(grown, production.calibration_path)
+    known = int(grown.loc[grown["date"] == pd.Timestamp(day), "actual"].notna().sum())
+    print(
+        f"calibration table now holds {grown['date'].nunique()} days; "
+        f"{day} has prices for {known} of {BLOCKS_PER_DAY} blocks"
+    )
 
 
 def run_export_bi(
@@ -273,6 +306,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--before", help="fit: use only days before this one, YYYY-MM-DD")
     parser.add_argument("--days", type=int, default=WINDOW_DAYS, help="calibrate: days to forecast")
     parser.add_argument("--force", action="store_true", help="calibrate: replace the table")
+    parser.add_argument(
+        "--allow-missing",
+        action="store_true",
+        help="forecast: go on although prices of the day before are missing",
+    )
     parser.add_argument("--results", type=Path, help="export-bi: folder of the 2025-26 forecasts")
     parser.add_argument("--holdout", type=Path, help="export-bi: folder of the holdout forecasts")
     parser.add_argument("--out", type=Path, default=Path("data/processed/bi"), help="export-bi")
@@ -295,7 +333,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "calibrate":
         run_calibrate(args.params, args.days, args.force)
     elif args.command == "forecast":
-        run_forecast(args.params, args.day)
+        run_forecast(args.params, args.day, args.allow_missing)
     elif args.command == "export-bi":
         run_export_bi(args.params, args.results, args.holdout, args.out, args.k)
     else:

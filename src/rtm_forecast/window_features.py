@@ -1,12 +1,16 @@
 """Forecast-time inputs for the 2025-26 window.
 
-Same rule as ``features.py``: when day D is forecast, everything up to the end of day D - 1
-is known, plus the day-ahead market (DAM) results for day D. The joined window table has the
-column names of the old clean table, so the old builder is reused. A few inputs that the audit
-pointed to are added: the DAM bid ratio of day D, and wind, solar and net demand of earlier days.
+Day D is forecast before bidding for its first block opens, at 22:45 on day D - 1. By then the RTM
+prices and bids of D - 1 and the day-ahead market (DAM) results of D are out, but the Grid-India
+report on D - 1 is not: it is posted the next morning. So demand, wind and solar are taken two days
+back. ``SOURCES`` and ``input_availability`` record this, and a test holds every input group to it.
+The joined window table has the column names of the old clean table, so the old builder is reused. A
+few inputs that the audit pointed to are added: the DAM bid ratio of day D, and wind, solar and net
+demand of earlier days.
 """
 
 import dataclasses
+from dataclasses import dataclass
 from datetime import date
 
 import numpy as np
@@ -22,12 +26,47 @@ from rtm_forecast.features import (
     fill_rtm,
 )
 
-EXTRA_GROUPS = {
-    "dam_bids": ["dam_bid_ratio"],
-    "rtm_bids": ["rtm_bid_ratio_lag1d"],
-    "weather_lags": ["wind_lag1d", "wind_lag7d", "solar_lag1d", "solar_lag7d"],
-    "net_demand": ["net_demand_lag1d", "net_demand_lag7d"],
+
+@dataclass(frozen=True)
+class Source:
+    """When a source publishes the values of a day, in hours after that day begins (India time)."""
+
+    hour: float
+    note: str
+
+
+SOURCES = {
+    "calendar": Source(float("-inf"), "known in advance"),
+    # 15:00 the day before, a late reading of secondary sources (no official timetable read).
+    "dam": Source(-9.0, "results for a day are out by the afternoon of the day before"),
+    "rtm": Source(22.75, "the last session of a day clears by 22:45 on that day"),
+    # The reports of the 2025-26 window were posted 9.0 to 19.2 hours after their day ended.
+    "grid_report": Source(43.2, "Grid-India daily report, posted the day after"),
 }
+# Bidding for the first block of day D opens at 22:45 on D - 1.
+DEADLINE_HOUR = 22.75
+
+
+def published_hour(source: str, lag_days: int) -> float:
+    """Hours after day D - 1 begins at which the value ``lag_days`` days before day D is out."""
+    return (1 - lag_days) * 24 + SOURCES[source].hour
+
+
+def input_availability(params: FeatureParams) -> dict[str, tuple[str, int]]:
+    """For each input group its source and the age in days of its newest value (0 is day D)."""
+    report = min(params.window_demand_lags_days)
+    return {
+        "calendar": ("calendar", 0),
+        "dam_today": ("dam", 0),
+        "dam_change": ("dam", 0),
+        "rtm_lags": ("rtm", 1),
+        "spread_lag": ("rtm", 1),
+        "demand_lags": ("grid_report", report),
+        "dam_bids": ("dam", 0),
+        "rtm_bids": ("rtm", 1),
+        "weather_lags": ("grid_report", report),
+        "net_demand": ("grid_report", report),
+    }
 
 
 def one_demand_definition(window: pd.DataFrame) -> pd.Series:
@@ -35,8 +74,19 @@ def one_demand_definition(window: pd.DataFrame) -> pd.Series:
     return window["demand"] - window["storage_demand"].fillna(0.0)
 
 
+def extra_groups(params: FeatureParams) -> dict[str, list[str]]:
+    lags = params.window_demand_lags_days
+    return {
+        "dam_bids": ["dam_bid_ratio"],
+        "rtm_bids": ["rtm_bid_ratio_lag1d"],
+        "weather_lags": [f"{name}_lag{d}d" for name in ("wind", "solar") for d in lags],
+        "net_demand": [f"net_demand_lag{d}d" for d in lags],
+    }
+
+
 def window_feature_groups(params: FeatureParams) -> dict[str, list[str]]:
-    return {**feature_groups(params), **EXTRA_GROUPS}
+    report = params.window_demand_lags_days
+    return {**feature_groups(params, report), **extra_groups(params)}
 
 
 def build_window_features(
@@ -57,7 +107,8 @@ def build_window_features(
         table["demand"] = one_demand_definition(window)
     # Missing demand was masked when the window was built, so the old test for stale or copied
     # demand and for early days is switched off.
-    base = build_features(table, dataclasses.replace(params, demand_policy="keep"), holidays)
+    lags = params.window_demand_lags_days
+    base = build_features(table, dataclasses.replace(params, demand_policy="keep"), holidays, lags)
 
     demand = _day_matrix(table, "demand")
     wind = _day_matrix(table, "wind")
@@ -73,12 +124,8 @@ def build_window_features(
     extra: dict[str, pd.DataFrame] = {
         "dam_bid_ratio": dam_ratio,
         "rtm_bid_ratio_lag1d": _lagged(rtm_ratio, 1),
-        "wind_lag1d": _lagged(wind, 1),
-        "wind_lag7d": _lagged(wind, 7),
-        "solar_lag1d": _lagged(solar, 1),
-        "solar_lag7d": _lagged(solar, 7),
-        "net_demand_lag1d": _lagged(net, 1),
-        "net_demand_lag7d": _lagged(net, 7),
     }
+    for name, matrix in (("wind", wind), ("solar", solar), ("net_demand", net)):
+        extra.update({f"{name}_lag{d}d": _lagged(matrix, d) for d in lags})
     added = pd.concat([_long(matrix, name) for name, matrix in extra.items()], axis=1)
     return base.merge(added.reset_index(), on=["date", "block"], how="left", validate="one_to_one")
