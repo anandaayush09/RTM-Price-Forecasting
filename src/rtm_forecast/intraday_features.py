@@ -86,3 +86,21 @@ def build_intraday_features(
     }
     added = pd.DataFrame({"date": table["date"], "block": table["block"], **columns})
     return base.merge(added, on=["date", "block"], how="left", validate="one_to_one")
+
+
+def bid_time_lead(block: np.ndarray) -> np.ndarray:
+    """The lead with which each block is forecast when bidding for it opens.
+
+    The real-time market auctions two blocks at a time, and the session before has cleared when a
+    session opens. So the latest known block is one back for the first block of a session (odd
+    blocks) and two back for its second.
+    """
+    return np.where(np.asarray(block) % 2 == 1, 1, 2)
+
+
+def at_bid_time(forecasts: pd.DataFrame) -> pd.DataFrame:
+    """From forecasts at leads 1 and 2 (column ``lead``) the one each block has at bid time."""
+    if not {1, 2} <= set(forecasts["lead"].unique()):
+        raise ValueError("forecasts at leads 1 and 2 are needed")
+    mine = forecasts["lead"].to_numpy() == bid_time_lead(forecasts["block"].to_numpy())
+    return pd.DataFrame(forecasts[mine].sort_values(["model", "date", "block"], ignore_index=True))
