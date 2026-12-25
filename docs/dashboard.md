@@ -116,6 +116,8 @@ compared it with the page, on the holdout days unless it says otherwise.
 | Holdout, selling, k = 32: perfect foresight, gain over yesterday's price per MWh, per day for 1 MW | 5738, 226.3, about 1,810 INR | 5,738, 226, 1,810 |
 | Holdout, selling, k = 32: share captured, final model, CatBoost, LightGBM, DAM price, yesterday's price, last week | 92.0, 91.6, 92.1, 90.5, 81.3, 80.7 percent | the same |
 
+PENDING-POWERBI update the table above after the report is refreshed.
+
 Filters I tried: the period on the overview, error, interval and value pages for the holdout days, and on every page for the
 test days; buy and sell; k = 16, and k = 24 and 32 for selling on the holdout days. I did not compare buying with k = 24 or 32
 in Power BI. The bars by cap state on the interval page I compared by eye with the values of the report (table R8),

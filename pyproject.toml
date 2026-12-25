@@ -1,6 +1,6 @@
 [project]
 name = "rtm-forecast"
-version = "0.1.1"
+version = "0.2.0"
 description = "Data pipeline and model benchmark for real-time electricity market price forecasting on the Indian Energy Exchange"
 readme = "README.md"
 requires-python = ">=3.11"

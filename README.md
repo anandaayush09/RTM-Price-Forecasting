@@ -37,10 +37,11 @@ Forecasting real-time market (RTM) electricity prices on the Indian Energy Excha
 
 ## The forecast tasks
 
-* **Day ahead (main task).** Forecast the 96 RTM blocks of day D once the DAM results of day D are known, using
-  the published prices of all earlier days.
-* **Intraday.** Forecast a block 1, 2, 4 or 8 blocks after the latest known RTM block. The right lead depends on
-  the exchange's gate-closure and result times, which I have not checked against the current rules.
+* **Day ahead (main task).** Forecast the 96 RTM blocks of day D before bidding for its first block opens, at 22:45
+  on day D - 1, using only what is out by then: the DAM results of day D, the RTM prices of D - 1 and earlier, and
+  demand, wind and solar from two days back (the grid report on D - 1 is posted the next morning).
+* **Intraday.** Forecast a block 1, 2, 4 or 8 blocks after the latest known RTM block. The auction clears two blocks
+  at a time, so at bid time the first block of a session is 1 block ahead and the second 2.
 
 Both tasks are scored on the same data: a 2025-26 window (1 Nov 2025 to 31 Oct 2026, 365 days, 35040 blocks)
 with 268 training days, 30 validation days and 60 test days, plus five rolling folds of 30 days as a check. The
@@ -61,24 +62,35 @@ that of the same block yesterday. Almost half of these blocks (46.6 percent) set
 
 | Forecast | MAE | rMAE |
 |---|---|---|
-| Final model (two-stage, cap-aware) | 736.0 | 0.853 |
-| LightGBM | 800.1 | 0.927 |
-| CatBoost | 812.6 | 0.941 |
+| Final model (two-stage, cap-aware) | 737.0 | 0.854 |
+| LightGBM | 803.4 | 0.931 |
+| CatBoost | 820.4 | 0.950 |
 | Same block yesterday | 863.2 | 1.000 |
 | XGBoost (Phase 1) | 955.8 | 1.107 |
 | Random forest (Phase 1) | 987.4 | 1.144 |
 | DAM price | 1060.6 | 1.229 |
 
-The final model is 14.7 percent below yesterday's price (p = 0.0021) and is the best in all five rolling folds. I
+The final model is 14.6 percent below yesterday's price (p = 0.0031) and is the best in all five rolling folds. I
 designed it after the plain models had not met my success criterion on these days, so the test days are not a clean
-test for it. On 22 days after the window (1 to 22 Nov 2026) it scored 650.8 against 901.9 for yesterday's price.
+test for it.
 
 To remove that doubt I wrote down a test plan ([`docs/holdout_protocol.md`](docs/holdout_protocol.md)), froze the
 model and scored it once on 245 days that played no part in the design (1 Mar to 31 Oct 2025, only 8.8 percent of the
-blocks at the cap). Its mean absolute error was 817.5, against 1011.1 for yesterday's price (19.1 percent lower,
-p < 0.0001) and 981.1 for the DAM price, and it was better than yesterday's price in all 8 months. In that period tuned CatBoost was nearly as good (825.0, not
-significantly worse), so the two-stage structure matters mainly when the cap is common. The report has all
-models, the intraday and interval results, and the limits.
+blocks at the cap). Its mean absolute error was 817.5 in that run.
+
+**A correction in version 0.2.0.** Up to then the model used the demand, wind and solar of the day before, which the
+grid operator posts after bidding has closed. All figures here now use the report of two days before. The effect is
+small: 737.0 instead of 736.0 on the test days, and 813.6 on the 245 days, run again with only the inputs changed. There
+it is 19.5 percent below yesterday's price (1011.1, p < 0.0001), below the DAM price (981.1) and below yesterday's price
+in all 8 months. Tuned CatBoost is nearly as good there (824.7, not significantly worse), so the two-stage structure
+matters mainly when the cap is common.
+
+**Bid-time forecast inside the day.** Giving each block the lead it has when bidding for it opens, the final model's
+error on the test days is 363.2, against 478.6 for the last known price.
+
+**New days.** PENDING-NEW-DAYS README sentence. The rules were fixed before any score
+([`docs/forward_protocol.md`](docs/forward_protocol.md)). The report has all models, the intraday and interval results,
+and the limits.
 
 ## How it fits together
 
@@ -104,10 +116,11 @@ flowchart TD
 |---|---|
 | `src/rtm_forecast/` | the package: loaders, contracts, features, models, evaluation, significance tests, intervals, production fit, command line |
 | `app/` | the Streamlit app |
+| `sql/` | six SQL queries on the report tables, run by `scripts/run_sql.py` |
 | `powerbi/` | the Power BI report (model and pages as text files, no data) |
 | `config/`, `params.yaml` | holiday lists with their sources, all settings |
 | `notebooks/` | executed notebooks: audit, exploration, Phase 1 check, preprocessing, model comparison |
-| `scripts/` | the benchmark, significance, interval, model-card, final-model check and new-day check scripts (2020-21 and 2025-26), and the checks of Phase 1 |
+| `scripts/` | the benchmark, significance, interval, model-card, final-model check and new-day check scripts (2020-21 and 2025-26), the SQL runner, and the checks of Phase 1 |
 | `kaggle/` | the GPU notebook |
 | `tests/` | the tests |
 | `docs/` | the [report](docs/report.md), the [data card](docs/data_card.md), the [model card](docs/model_card.md), the [Power BI page](docs/dashboard.md) and the figures |
@@ -160,9 +173,9 @@ choice made from yesterday's price. A seller does the same with the k dearest bl
 All four pages are also in one file, for reading without Power BI Desktop:
 [powerbi_report.pdf](docs/figures/powerbi_report.pdf) (holdout days, buying in 16 blocks).
 
-On the holdout days a buyer who picks 16 blocks a day with the final model pays 1793.5 INR/MWh on average, against
+On the holdout days a buyer who picks 16 blocks a day with the final model pays 1795.1 INR/MWh on average, against
 3630.2 for a flat profile, 1913.8 with yesterday's price and 1596.8 with perfect foresight. The final model captures
-90.3 percent of the possible saving, yesterday's price 84.4 percent. The report also shows that the final model is
+90.2 percent of the possible saving, yesterday's price 84.4 percent. The report also shows that the final model is
 not better than the other tuned models at this task: they pick blocks of almost the same price. Section 2.10 of the
 [report](docs/report.md) gives the assumptions.
 
