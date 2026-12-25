@@ -8,6 +8,8 @@ import pytest
 from rtm_forecast.config import FeatureParams, load_feature_params
 from rtm_forecast.intraday_features import (
     INTRADAY_GROUPS,
+    at_bid_time,
+    bid_time_lead,
     build_intraday_features,
     intraday_feature_groups,
 )
@@ -90,3 +92,22 @@ def test_groups_extend_the_day_ahead_groups_and_the_lead_is_checked(
     assert set(sum(groups.values(), [])) <= set(features.columns)
     with pytest.raises(ValueError):
         build_intraday_features(_ramp_window(), feature_params, HOLIDAYS, 0, CAP)
+
+
+def test_at_bid_time_the_first_block_of_a_session_has_lead_one() -> None:
+    np.testing.assert_array_equal(bid_time_lead(np.array([1, 2, 3, 4, 95, 96])), [1, 2, 1, 2, 1, 2])
+    blocks = np.arange(1, 97)
+    frame = pd.concat(
+        [
+            pd.DataFrame(
+                {"model": "m", "date": "2026-01-01", "block": blocks, "lead": lead, "x": lead}
+            )
+            for lead in (1, 2, 4)
+        ],
+        ignore_index=True,
+    )
+    chosen = at_bid_time(frame)
+    assert list(chosen["block"]) == list(blocks)
+    np.testing.assert_array_equal(chosen["x"], np.where(blocks % 2 == 1, 1, 2))
+    with pytest.raises(ValueError, match="leads 1 and 2"):
+        at_bid_time(frame[frame["lead"] != 2])

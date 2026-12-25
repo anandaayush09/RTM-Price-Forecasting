@@ -24,7 +24,7 @@ from benchmark_window import ROOT, Inputs, linear_columns, read_setup
 
 from rtm_forecast import models
 from rtm_forecast.backtest import Predictor, rolling_origin
-from rtm_forecast.intraday_features import INTRADAY_GROUPS, build_intraday_features
+from rtm_forecast.intraday_features import INTRADAY_GROUPS, at_bid_time, build_intraday_features
 from rtm_forecast.metrics import cap_scores, summarise
 
 LEADS = [1, 2, 4, 8]
@@ -150,6 +150,34 @@ def report(inputs: Inputs) -> None:
             print(scores.round(3).drop(columns=["lead", "period"]).to_string())
     if tables:
         pd.concat(tables).to_csv(out_dir(inputs) / "scores.csv", index=False)
+    report_at_bid_time(inputs, result)
+
+
+def report_at_bid_time(inputs: Inputs, result: pd.DataFrame) -> None:
+    """Scores when each block has the lead it has at bid time (1 or 2 blocks, by its place in
+    the session), for the models that were run at both leads."""
+    exp = inputs.experiment
+    both = result[result["lead"].isin([1, 2])]
+    have = both.groupby("model")["lead"].nunique()
+    both = both[both["model"].isin(have[have == 2].index)]
+    if both.empty:
+        return
+    chosen = at_bid_time(both)
+    tables = []
+    for period in ("test", "validation"):
+        part = chosen[chosen["period"] == period]
+        if part.empty:
+            continue
+        seen = part.groupby(["date", "block"])["model"].transform("nunique")
+        part = part[seen == part["model"].nunique()]
+        scores = summarise(part, REFERENCE).drop(columns="MAPE")
+        scores = scores.join(cap_scores(part, exp.price_cap, exp.cap_forecast_share))
+        print(f"\n== at bid time, {period}, {len(part) // part['model'].nunique()} blocks ==")
+        print(scores.round(3).to_string())
+        scores.insert(0, "period", period)
+        tables.append(scores.reset_index(names="model"))
+    if tables:
+        pd.concat(tables).to_csv(out_dir(inputs) / "scores_bid_time.csv", index=False)
 
 
 def main() -> None:
