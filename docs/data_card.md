@@ -78,9 +78,12 @@ input group against it. The 2020-21 demand came from another website, and I do n
   (`demand_suspect`), not dropped or edited.
 * **Demand definition.** The demand figure counts storage load from mid-2026 and did not before. For the models I
   use demand without storage load, so that it means the same thing all year.
-* **Gaps for the models.** Where a model needs a filled price history, I fill short gaps in a straight line
-  inside the day, using only earlier values. I chose this over carrying the last value forward by hiding known
-  values and comparing the two.
+* **Gaps for the models.** Where a model needs a filled price history, I fill each gap with a straight line between
+  the value before it and the value after it, never using a value of a later day (a gap that runs to the end of a
+  day keeps the last value before it). The day-ahead forecast reads completed days only, so it sees nothing from the
+  future. The intraday inputs use the same fill, so next to the 14 missing blocks (15 April and 15 May 2026) a row
+  can see a price from later that day; both dates are before the first scored day. I chose a straight line over
+  carrying the last value forward by hiding known values and comparing the two.
 * **Bounds.** Contracts reject prices outside 0 to 20000, bid volumes outside 0 to 200000 MW and demand outside
   50000 to 300000 MW. These bounds only catch broken rows; they are not market rules, and the bid bound is an
   assumption because I found no published limit.
