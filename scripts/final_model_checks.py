@@ -6,10 +6,10 @@
     python scripts/final_model_checks.py timing        # how long one daily cycle takes
     python scripts/final_model_checks.py correlated    # tests that allow for correlated days
 
-``holm``, ``correlated`` and ``ablation`` read the prediction files of the comparison (``correlated``
-also those of the holdout days), and ``calibration`` and ``ablation`` refit the models day by day on
-the 150 days of the five rolling folds, so they need the private window table. Results go to
-.project-local/results_window/checks and are not committed.
+``holm``, ``correlated`` and ``ablation`` read the prediction files of the comparison, and
+``correlated`` also those of the holdout days. ``calibration`` and ``ablation`` refit the models day
+by day on the 150 days of the five rolling folds, so they need the private window table. Results go
+to .project-local/results_window/checks and are not committed.
 """
 
 import argparse
