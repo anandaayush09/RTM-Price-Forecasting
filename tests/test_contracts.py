@@ -6,11 +6,11 @@ from rtm_forecast.config import DataParams
 from rtm_forecast.contracts import clean_schema, raw_schema
 
 
-def test_real_raw_table_passes(raw_table: pd.DataFrame) -> None:
+def test_the_raw_table_passes(raw_table: pd.DataFrame) -> None:
     raw_schema().validate(raw_table)
 
 
-def test_real_clean_table_passes(clean_table: pd.DataFrame, params: DataParams) -> None:
+def test_the_clean_table_passes(clean_table: pd.DataFrame, params: DataParams) -> None:
     clean_schema(params).validate(clean_table)
 
 

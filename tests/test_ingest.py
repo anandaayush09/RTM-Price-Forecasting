@@ -4,6 +4,7 @@ import pytest
 from rtm_forecast.ingest import clean
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_shape_and_span(clean_table: pd.DataFrame) -> None:
     assert len(clean_table) == 10656
     assert clean_table["date"].nunique() == 111
@@ -11,6 +12,7 @@ def test_shape_and_span(clean_table: pd.DataFrame) -> None:
     assert clean_table["timestamp"].iloc[-1] == pd.Timestamp("2021-01-19 23:45", tz="Asia/Kolkata")
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_dates_are_day_first(clean_table: pd.DataFrame) -> None:
     # 01-10-2020 is 1 October. Read month-first it would become 10 January.
     first = clean_table.iloc[0]
@@ -18,11 +20,13 @@ def test_dates_are_day_first(clean_table: pd.DataFrame) -> None:
     assert clean_table["date"].dt.month.nunique() == 4
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_block_to_clock_time(clean_table: pd.DataFrame) -> None:
     row = clean_table[(clean_table["date"] == "2020-10-06") & (clean_table["block"] == 7)].iloc[0]
     assert row["timestamp"].strftime("%H:%M") == "01:30"
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_dash_becomes_missing_not_a_number(clean_table: pd.DataFrame) -> None:
     assert int(clean_table["rtm_missing"].sum()) == 12
     assert int(clean_table["rtm_price"].isna().sum()) == 12

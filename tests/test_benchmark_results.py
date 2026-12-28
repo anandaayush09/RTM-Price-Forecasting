@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "old_window"
 
 
+@pytest.mark.needs_files("results/old_window/predictions.parquet")
 def test_every_model_forecast_the_same_rows() -> None:
     predictions = pd.read_parquet(OUT / "predictions.parquet")
     counts = predictions.groupby(["model", "period"]).size().unstack()
@@ -18,6 +20,7 @@ def test_every_model_forecast_the_same_rows() -> None:
     assert predictions["prediction"].notna().all()
 
 
+@pytest.mark.needs_files("results/old_window/predictions.parquet")
 def test_test_days_come_after_validation_days() -> None:
     predictions = pd.read_parquet(OUT / "predictions.parquet")
     validation = predictions.loc[predictions["period"] == "validation", "date"]
@@ -26,6 +29,9 @@ def test_test_days_come_after_validation_days() -> None:
     assert test.max() == pd.Timestamp("2021-01-19")
 
 
+@pytest.mark.needs_files(
+    "results/old_window/predictions.parquet", "data/processed/features.parquet"
+)
 def test_the_forecasts_use_the_published_prices_as_actuals() -> None:
     predictions = pd.read_parquet(OUT / "predictions.parquet")
     features = pd.read_parquet(ROOT / "data" / "processed" / "features.parquet")
