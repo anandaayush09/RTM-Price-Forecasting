@@ -656,7 +656,8 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   contains data.
 * **What I found.**
   * **Fresh clone.** The install from the lock file works, the linter, the formatter and the type checker report
-    nothing, and 200 tests pass. The continuous integration repeats this on every push. The pipeline
+    nothing, and 200 tests pass. The continuous integration repeats this on every pull request and on every push to
+    `main` and the feature branches. The pipeline
     rebuilds `reports/data_quality.json` identically, and the five notebooks run.
   * **One definition of the model.** The fit and predict steps of the two-stage model are public functions, and the
     backtest uses the same ones as the daily command line, so there is one implementation of the model.
