@@ -11,7 +11,8 @@ A two-stage forecast of the RTM price of each 15-minute block of day D, made bef
 
 * **Stage 1.** A LightGBM classifier gives the probability that the block settles at the exchange cap (10000 INR/MWh).
 * **Stage 2.** LightGBM quantile regressions, fitted on the blocks below the cap only, forecast the price at levels from
-  0.05 to 0.975, on an arcsinh scale.
+  0.05 to 0.975, on the raw price scale, which gave a lower error than the arcsinh transform on the validation days
+  of the 2025-26 window (LightGBM at fixed parameters, three seeds).
 * **Point forecast.** The median of the mixture of the two stages: the cap with the probability of stage 1, and the
   below-cap distribution otherwise.
 * **Intervals.** The 50 and 90 percent intervals come from the same mixture. A margin learned on the last 60 days
