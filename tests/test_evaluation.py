@@ -12,7 +12,12 @@ from rtm_forecast.metrics import (
     smape,
     summarise,
 )
-from rtm_forecast.significance import bootstrap_difference, diebold_mariano, holm_adjust
+from rtm_forecast.significance import (
+    bootstrap_difference,
+    correlated_days,
+    diebold_mariano,
+    holm_adjust,
+)
 from rtm_forecast.splits import make_periods
 
 
@@ -170,3 +175,17 @@ def test_correlated_days_make_the_accuracy_test_more_careful() -> None:
     variance = np.var(difference, ddof=1) + float(centred[1:] @ centred[:-1]) / (n - 1)
     expected = difference.mean() / np.sqrt(variance / n) * np.sqrt((n - 1) / n)
     np.testing.assert_allclose(diebold_mariano(difference, zero, lags=1)[0], expected)
+
+
+def test_each_comparison_is_repeated_with_correlated_days_counted() -> None:
+    difference = np.tile([-4.0, -4.0, -4.0, -4.0, -4.0, 2.0, 2.0, 2.0, 2.0, 2.0], 6)
+    other = np.full(len(difference), 100.0)
+    daily = pd.DataFrame({"model": other + difference, "other": other})
+    table = correlated_days(daily, "model", lags=4)
+    assert table["other"].tolist() == ["other"]
+    row = table.iloc[0]
+    assert row["days"] == 60
+    next_day = np.corrcoef(difference[1:], difference[:-1])[0, 1]
+    assert row["correlation_next_day"] == pytest.approx(next_day)
+    for lags in range(5):
+        assert row[f"p_lags{lags}"] == diebold_mariano(other + difference, other, lags=lags)[1]

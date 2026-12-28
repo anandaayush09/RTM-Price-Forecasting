@@ -4,11 +4,12 @@
     python scripts/final_model_checks.py calibration   # how well the cap probability is calibrated
     python scripts/final_model_checks.py ablation      # plain LightGBM with cap-history inputs
     python scripts/final_model_checks.py timing        # how long one daily cycle takes
+    python scripts/final_model_checks.py correlated    # tests that allow for correlated days
 
-``holm`` and ``ablation`` read the prediction files of the comparison, and ``calibration`` and
-``ablation`` refit the models day by day on the 150 days of the five rolling folds, so they need
-the private window table. Results go to .project-local/results_window/checks and are not
-committed.
+``holm``, ``correlated`` and ``ablation`` read the prediction files of the comparison (``correlated``
+also those of the holdout days), and ``calibration`` and ``ablation`` refit the models day by day on
+the 150 days of the five rolling folds, so they need the private window table. Results go to
+.project-local/results_window/checks and are not committed.
 """
 
 import argparse
@@ -30,7 +31,12 @@ from rtm_forecast import models
 from rtm_forecast.backtest import rolling_origin
 from rtm_forecast.metrics import daily_mae, expected_calibration_error
 from rtm_forecast.production import ProductionModel, fit_production, forecast_day
-from rtm_forecast.significance import bootstrap_difference, diebold_mariano, holm_adjust
+from rtm_forecast.significance import (
+    bootstrap_difference,
+    correlated_days,
+    diebold_mariano,
+    holm_adjust,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / ".project-local" / "results_window"
@@ -79,6 +85,41 @@ def run_holm() -> None:
     by_fold.to_csv(OUT / "holm_folds.csv", index=False)
     print("\nEach fold: the final model against the same block yesterday")
     print(by_fold.round(6).to_string(index=False))
+
+
+def holdout_daily() -> pd.DataFrame:
+    """Daily errors of the final model and of what it is compared with on the holdout days."""
+    folder = RESULTS / "holdout"
+    daily = pd.read_csv(folder / "daily_mae.csv", index_col="date", parse_dates=True)
+    files = sorted(folder.glob("predictions_*.parquet"))
+    others = daily_mae(pd.concat([pd.read_parquet(f) for f in files], ignore_index=True))
+    return daily.join(others).dropna().sort_index()
+
+
+def run_correlated() -> None:
+    frame = read_predictions()
+    test = daily_mae(frame[frame["period"] == "test"]).dropna(axis=1).sort_index()
+    pair = ["cap_mixture", "naive_yesterday"]
+    folds = [
+        correlated_days(
+            daily_mae(frame[frame["fold"] == fold]).dropna(axis=1).sort_index()[pair], pair[0]
+        ).assign(fold=int(fold))
+        for fold in sorted(frame["fold"].dropna().unique())
+    ]
+    tables = {
+        "test": correlated_days(test, "cap_mixture"),
+        "folds": pd.concat(folds, ignore_index=True),
+        "holdout": correlated_days(holdout_daily(), "final model"),
+    }
+    for name in ("test", "folds"):  # the two families that the report corrects with Holm
+        for column in [c for c in tables[name].columns if c.startswith("p_lags")]:
+            adjusted = column.replace("p_", "p_holm_")
+            tables[name][adjusted] = holm_adjust(tables[name][column].to_numpy())
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, table in tables.items():
+        table.to_csv(OUT / f"correlated_{name}.csv", index=False)
+        print(f"\n{name}: one-sided p-values with 0 to 5 days of correlation counted")
+        print(table.round(4).to_string(index=False))
 
 
 def run_calibration() -> None:
@@ -250,13 +291,16 @@ def run_timing() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("check", choices=["holm", "calibration", "ablation", "timing"])
+    parser.add_argument(
+        "check", choices=["holm", "calibration", "ablation", "timing", "correlated"]
+    )
     args = parser.parse_args()
     {
         "holm": run_holm,
         "calibration": run_calibration,
         "ablation": run_ablation,
         "timing": run_timing,
+        "correlated": run_correlated,
     }[args.check]()
 
 

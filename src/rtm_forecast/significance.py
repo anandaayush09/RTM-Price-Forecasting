@@ -33,6 +33,27 @@ def diebold_mariano(loss_a: np.ndarray, loss_b: np.ndarray, lags: int = 0) -> tu
     return statistic, p_value
 
 
+def correlated_days(daily: pd.DataFrame, model: str, lags: int = 5) -> pd.DataFrame:
+    """The tests of ``model`` against every other column, with correlation between days counted.
+
+    ``daily`` holds one row per day, in order, and one column of daily errors per forecast. One row
+    per other forecast: the correlation of the daily difference with that of the next day, and the
+    one-sided Diebold-Mariano p-value with days up to 0 to ``lags`` apart counted as correlated.
+    """
+    rows = []
+    for other in daily.columns.drop(model):
+        a, b = daily[model].to_numpy(dtype=float), daily[other].to_numpy(dtype=float)
+        difference = a - b
+        row: dict[str, float | str] = {
+            "other": str(other),
+            "days": len(difference),
+            "correlation_next_day": float(np.corrcoef(difference[1:], difference[:-1])[0, 1]),
+        }
+        row |= {f"p_lags{k}": diebold_mariano(a, b, lags=k)[1] for k in range(lags + 1)}
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def holm_adjust(p_values: np.ndarray) -> np.ndarray:
     """Holm's step-down adjustment of a family of p-values.
 
