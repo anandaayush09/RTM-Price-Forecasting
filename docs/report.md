@@ -1,6 +1,7 @@
 # Forecasting real-time electricity prices on the Indian Energy Exchange
 
-Report on Phase 2. The figures for the 2020-21 data come from the file that came with my first notebook. For the
+Report on Phase 2. The figures for the 2020-21 data come from the file that came with my first notebook, which is not
+included. For the
 2025-26 window I publish scores and summary statistics computed from the exchange prices, not the prices or the
 exchange files (see the [data card](data_card.md) for the terms of use and what I have not asked).
 
@@ -650,8 +651,8 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   contains data.
 * **What I found.**
   * **Fresh clone.** The install from the lock file works, the linter, the formatter and the type checker report
-    nothing, and 158 tests pass with 96 percent line coverage, after the data pipeline has run. The pipeline rebuilds
-    `reports/data_quality.json` identically, and the five notebooks run.
+    nothing, and the tests that need no price file pass; the others are skipped. With the 2020-21 price file in place
+    the data pipeline rebuilds `reports/data_quality.json` identically and the five notebooks run.
   * **One definition of the model.** The fit and predict steps of the two-stage model are public functions, and the
     backtest uses the same ones as the daily command line, so there is one implementation of the model.
   * **The saved model against the backtest.** I refitted on all days before 29, 30 and 31 October 2026 and compared the
@@ -871,8 +872,9 @@ Besides these, 27 of the 39 printed values of the original notebook are identica
 
 * Tests for the leakage of future values into inputs, for the borders between training, validation and test days, for
   each measure against values worked out by hand, and for repeatability with fixed seeds.
-* A fresh clone: install from the lock file, lint, type check, the full test suite, the data pipeline with its report
-  compared to the committed one, and the notebooks.
+* A fresh clone: install from the lock file, lint, type check and the tests that need no price file. With the price
+  file in place: the full test suite, the data pipeline with its report compared to the committed one, and the
+  notebooks.
 * A scan of every commit and the tree for private paths, non-ASCII text, trailers and secrets.
 * Every reference in Appendix D checked at the DOI registry or on its arXiv record, with the exceptions stated there.
 * I looked at each of the 16 figures in `docs/figures` once, against the numbers in the text. Fifteen are in the report.

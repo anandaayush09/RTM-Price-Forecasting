@@ -18,3 +18,10 @@ powerbi/**/*.abf
 powerbi/**/localSettings.json
 powerbi/**/cache.abf
 *.pbix
+
+# Exchange prices and files made from them: the terms of use do not allow sharing them
+data/*.xlsx
+data/raw/price_data.csv
+original/results/Forecast_*.csv
+repro2020/out/Forecast_*.csv
+results/old_window/predictions.parquet
