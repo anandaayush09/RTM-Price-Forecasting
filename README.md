@@ -3,6 +3,11 @@
 Forecasting real-time market (RTM) electricity prices on the Indian Energy Exchange (IEX), one price for each
 15-minute block of the day, from price, bid and demand data.
 
+**In short** (mean absolute error in INR/MWh, lower is better): on 245 days that played no part in the design, the
+day-ahead model has 813.6 against 1011.1 for the same block yesterday; on the 60 test days of 2025-26 it has 737.0
+against 863.2; and inside the day, with what is known at bid time, 363.2 against 478.6 for the last known price. The
+details and their limits are [below](#results-on-the-2025-26-window).
+
 > The [report](docs/report.md) covers the data audit, the exploration, the check of Phase 1, the features, the
 > comparison of models on the 2020-21 and 2025-26 data, and the engineering. The results on the 2025-26 window are
 > scores and summary statistics; the exchange files and prices are not included (see [Data](#data)).
