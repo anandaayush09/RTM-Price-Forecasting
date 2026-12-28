@@ -151,17 +151,18 @@ among blocks where the model expects no cap. interval_score: lower is better.
 
 * The success criterion was fixed before tuning, but this model was designed after the test days
   showed the plain models did not meet it, so the test period is not a clean one-shot for it.
-* P-values are not adjusted for the number of comparisons. The confidence set is large because
-  60 days and many models give it little power.
-* The cap classifier has not been checked for calibration and has no recency weighting, although
-  the share of cap blocks rises through the window. Fold 4 (the regime change) is the weakest
-  fold for the intervals.
+* The p-values of the pairwise tables are not adjusted for the number of comparisons; Holm's
+  correction was checked afterwards (final_model_checks.py holm). The confidence set is large
+  because 60 days and many models give it little power.
+* The cap classifier was checked for calibration afterwards: close overall, over-confident between
+  0.6 and 0.9. Recalibration and recency weighting were tried and did not help on the test days,
+  so neither is used. Fold 4 (the regime change) is the weakest fold for the intervals.
 * RMSE is worse than the plain tree models because a wrong all-or-nothing cap call costs a lot.
 * The 50 percent intervals cover too much because of the atom at the cap.
-* The intraday task has no cap-aware version yet; its best models are the plain LightGBM and
-  CatBoost with the day-ahead settings.
-* The data are private (IEX terms of use unchecked); results are not for public release as
-  price statistics until that is settled.
+* A cap-aware intraday model exists and has the lowest error at all four leads; it was added
+  after the test days were seen and has no tuning of its own.
+* The exchange's terms of use limit distribution of its data (docs/data_card.md), so no 2025-26
+  price per block is published.
 
 ## Reproduce
 
