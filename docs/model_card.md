@@ -60,7 +60,9 @@ planned run gave 817.5.
   days (p < 0.0001), and lower in each of the 8 months of the holdout days.
 * **Against other models.** Significantly better than the Phase 1 models and the plain tuned LightGBM on both periods. On
   the holdout days tuned CatBoost (824.7) is not significantly worse. The structure matters when the cap is common.
-* **New days.** PENDING-NEW-DAYS model card line.
+* **New days.** On 23 Nov to 24 Dec 2026, scored once under rules fixed beforehand: 652.0 against 825.9 for yesterday's
+  price (p = 0.0029) and 886.3 for the DAM price. F1 of the cap 0.878. The 90 percent interval held 94.8 percent of the
+  prices and the 50 percent interval 60.4 percent.
 * **The cap.** F1 0.923 on the test days and 0.653 on the holdout days, where only 8.8 percent of the blocks are at the
   cap, against 46.6 percent on the test days.
 * **Intervals.** On the test days the 90 percent interval holds 92.6 percent of the prices and the 50 percent interval

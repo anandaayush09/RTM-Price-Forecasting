@@ -33,7 +33,9 @@ This page lists what the work does not show, and what I would do next.
   difference is significant after the correction in three of the five folds only.
 * **The holdout figure is from a second run.** After correcting the demand lag I ran the holdout period again. Only the
   inputs changed, but those days had been scored once before, so the only one-shot result is the first one (817.5).
-* **New days.** PENDING-NEW-DAYS limits entry.
+* **New days.** The test on 23 Nov to 24 Dec 2026 is one period of 32 days, on prices that were already published when
+  I wrote the rules. Only the simple forecasts were compared, and the 50 percent interval held 60.4 percent of the
+  prices. The DAM results of the first test day come from a file downloaded before the rules were frozen.
 * **The final model was designed after the test days were seen.** The plain models did not meet the success
   criterion I had set before tuning. I then built the cap-aware model. The 2025-26 test period is therefore not a
   clean one-shot for it. I answered this with a plan written down before scoring and a single run on 245 days of an
@@ -85,7 +87,8 @@ This page lists what the work does not show, and what I would do next.
 * Repeat the comparison of the earlier period with the pretrained and neural models, and test the final model on a
   period with many cap blocks that it was not designed on, when one exists.
 * Keep scoring the final model on new days. The daily commands already support this: each forecast is stored and
-  settled when the prices are published. PENDING-NEW-DAYS future-scope line.
+  settled when the prices are published. The first such test (23 Nov to 24 Dec 2026) passed; a next one should cover
+  another season and include the plain models.
 * Add state holidays, and handle the change in the demand definition explicitly.
 * Watch the share of blocks at the cap over time, and run the daily commands on a schedule.
 * Ask the exchange whether the published scores and summary statistics are allowed, and publish the app with data

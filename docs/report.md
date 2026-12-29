@@ -19,7 +19,8 @@ p = 0.079 and 0.161), and the two Phase 1 models were worse than yesterday (955.
 that I fixed before tuning was not met by any of these models. I then built a two-stage model that first decides
 whether a block settles at the cap. It has a mean absolute error of 737.0, which is 14.6 percent below yesterday's
 (p = 0.0031) and significantly below both Phase 1 models, it is in the 90 percent model confidence set, and it is the
-best model in all five rolling folds. PENDING-NEW-DAYS summary sentence.
+best model in all five rolling folds. On 32 new days, scored once under rules written down beforehand, it is 21.1
+percent below yesterday's price (652.0 against 825.9, p = 0.0029).
 
 **A correction.** Until version 0.1.1 the model used the demand, wind and solar of the day before the forecast day.
 The grid operator posts that day's report the next morning, after bidding has closed, so those inputs were not
@@ -678,14 +679,17 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     smaller image the command line and the app start, and the app answers on this computer's address only.
   * **New days.** A script (`scripts/new_days_check.py`) runs the daily loop over days and scores it: for each day it
     fits the model on the days before it, forecasts the day with the margins of the calibration table, and then adds the
-    day to the table once its prices are known, as the commands `fit`, `forecast` and `settle` do. PENDING-NEW-DAYS 2.8
-    results for 1 to 22 Nov 2026 with the corrected inputs.
+    day to the table once its prices are known, as the commands `fit`, `forecast` and `settle` do. For 1 to 22 Nov
+    2026, days that had already been scored once with the earlier inputs, the error with the corrected inputs is 653.7
+    against 901.9 for yesterday's price and 893.7 for the DAM price (p = 0.0061 against yesterday), and the 50 and 90
+    percent intervals hold 55.7 and 94.1 percent of the prices.
   * **Release workflow.** The continuous integration step that builds the image has run on GitHub and passed. The
     workflow that publishes the image on a version tag ran on the tags v0.1.0 and v0.1.1: it built the image, checked
     that the command line starts in it, pushed it and created the release.
 * **What I understand.** The model I evaluated is the model the command line runs, and the saved files reproduce its
   backtest forecasts on the days I checked, which is what I needed before trusting the daily loop. It is still a check
-  of the past. PENDING-NEW-DAYS 2.8 reading of the new days. The size of the image was a
+  of the past. The days of 1 to 22 Nov 2026 were not new to me; the test on days I had not scored is in section 2.11.
+  The size of the image was a
   cost of how the dependencies were organised, not of the model: keeping the benchmark libraries out of it cut it by
   about three quarters.
 
@@ -892,7 +896,11 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     show the same order for the first places, with the hard-call variant slightly ahead (453.2 against 460.6).
 * **A test on new days.** I wrote the rules down before any score ([`forward_protocol.md`](forward_protocol.md)):
   the code fixed by the tag `forward-freeze`, the days 23 Nov to 24 Dec 2026, one run, one main question (is the error
-  lower than yesterday's price?), and three outcomes fixed in advance. PENDING-NEW-DAYS result and reading.
+  lower than yesterday's price?), and three outcomes fixed in advance. **The result is "passed":** 652.0 against 825.9
+  for yesterday's price (21.1 percent lower, p = 0.0029) and 886.3 for the DAM price, lower than yesterday's price on 21
+  of the 32 days. The share of blocks at the cap was 26.0 percent, and the F1 of calling the cap 0.878. The 90 percent
+  interval held 94.8 percent of the prices and the 50 percent interval, which is too wide, 60.4 percent. So the gain
+  held where the cap share differed again, on one period of 32 days and against the simple forecasts only.
 * **What it does not show.** The publication time of the DAM results comes from secondary sources. The regulator's
   staff proposed a shorter timetable for this market in 2026 (a proposal, not a rule), which would move the deadline. The 2020-21 data has demand of the day before from a different source whose timing I do not know.
 * **What I understand.** The gain of the final model did not depend on the inputs that were not there in time. I had
@@ -906,14 +914,14 @@ percent better in mean absolute error and not significantly so on the 60 test da
 worse. What made the difference is the exchange cap, which almost half of the test blocks hit. A two-stage model that
 first decides whether a block settles at the cap is 14.6 percent better than yesterday's price (p = 0.0031), is
 significantly better than the Phase 1 models and the plain tuned models, and is the best in all five rolling folds and
-at every intraday lead. Because the model was designed after its first test, I wrote down a plan and scored it once on a
-period that played no part in the design (1 Mar to 31 Oct 2025, with few cap blocks); run again with inputs that are
+at every intraday lead. Because the model was designed after its first test, I wrote down a plan and scored it once on
+a period that played no part in the design (1 Mar to 31 Oct 2025, with few cap blocks); run again with inputs that are
 known at bid time, it is 19.5 percent better than yesterday's price there, 17.1 percent better than the DAM price and
-better than yesterday's price in every month, although a plain tuned CatBoost model is nearly as good. PENDING-NEW-DAYS
-conclusion sentence. So the answer to my question is yes, with two conditions: the forecast has to treat the cap
-explicitly, and the claim holds for one market, on a design that was chosen on one year. Next, I would keep the daily
-commands running, repeat the full comparison on the earlier period, and look at how the intervals behave when the cap
-share changes.
+better than yesterday's price in every month, although a plain tuned CatBoost model is nearly as good. On 32 new days
+at the end of 2026, scored once, it is 21.1 percent better than yesterday's price and 26.4 percent better than the DAM
+price. So the answer to my question is yes, with two conditions: the forecast has to treat the cap explicitly, and the
+claim holds for one market, on a design that was chosen on one year. Next, I would keep the daily commands running,
+repeat the full comparison on the earlier period, and look at how the intervals behave when the cap share changes.
 
 ## 4. Limitations
 

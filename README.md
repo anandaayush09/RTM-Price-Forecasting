@@ -5,8 +5,9 @@ Forecasting real-time market (RTM) electricity prices on the Indian Energy Excha
 
 **In short** (mean absolute error in INR/MWh, lower is better): on 245 days that played no part in the design, the
 day-ahead model has 813.6 against 1011.1 for the same block yesterday; on the 60 test days of 2025-26 it has 737.0
-against 863.2; and inside the day, with what is known at bid time, 363.2 against 478.6 for the last known price. The
-details and their limits are [below](#results-on-the-2025-26-window).
+against 863.2; on 32 new days at the end of 2026, 652.0 against 825.9; and inside the day, with what is known at bid
+time, 363.2 against 478.6 for the last known price. The details and their limits are
+[below](#results-on-the-2025-26-window).
 
 > The [report](docs/report.md) covers the data audit, the exploration, the check of Phase 1, the features, the
 > comparison of models on the 2020-21 and 2025-26 data, and the engineering. The results on the 2025-26 window are
@@ -93,7 +94,8 @@ matters mainly when the cap is common.
 **Bid-time forecast inside the day.** Giving each block the lead it has when bidding for it opens, the final model's
 error on the test days is 363.2, against 478.6 for the last known price.
 
-**New days.** PENDING-NEW-DAYS README sentence. The rules were fixed before any score
+**New days.** I fixed the rules before any score and then scored 23 Nov to 24 Dec 2026 once: the final model's error is
+652.0 against 825.9 for yesterday's price (21.1 percent lower, p = 0.0029), which passes the test I had set
 ([`docs/forward_protocol.md`](docs/forward_protocol.md)). The report has all models, the intraday and interval results,
 and the limits.
 
