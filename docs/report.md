@@ -818,7 +818,7 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     ![Page on the intervals, holdout days](figures/powerbi_intervals.png)
 
     The numbers in the report agree with the scripts: on the holdout days the overview shows an error of 813.6 and
-    the interval pages show 52.9 and 90.3 percent coverage, as in section 2.9. PENDING-POWERBI refresh the report and check this.
+    the interval pages show 52.9 and 90.3 percent coverage, as in section 2.9.
 * **What it does not show.** The load is a price taker: its choice does not move the price, it has no ramp,
   storage or comfort limits, and it can place its use in any block. A real load is less flexible, and the saving
   shrinks. The final model is no better than the other tuned models at choosing blocks: for buying, the Phase 1

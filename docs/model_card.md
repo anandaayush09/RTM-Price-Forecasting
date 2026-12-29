@@ -78,8 +78,10 @@ planned run gave 817.5.
 * **By cap state.** On the test days the 90 percent interval holds 99.0 percent of the cap blocks but only 87.0 percent of
   the others. Where the model sees the cap as unlikely it holds 89.2 percent.
 * **By month and part of the day.** The error is largest in April 2025 on the holdout days (1190.5) and smallest in October
-  (603.0). It is largest in the evening hours, and the intervals are widest there (the pages of the
-  [Power BI report](dashboard.md) show both). PENDING-POWERBI confirm the evening pattern.
+  (603.0). On the holdout days it is largest in the evening (1281.3, against 549.1 in the solar hours), and the
+  intervals are widest there. The 60 test days show the opposite: the error is larger in the morning (906.9) and the
+  solar hours (862.5) than in the evening (637.8), and the intervals are widest around 08:00 and 16:00. So the hard part
+  of the day is not fixed (the pages of the [Power BI report](dashboard.md) show both periods).
 * **By group of people.** None. The model forecasts a market price and uses no data about people.
 
 ## Limits
