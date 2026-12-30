@@ -31,6 +31,16 @@ def test_the_app_is_published_on_this_computer_only() -> None:
     assert compose["services"]["app"]["volumes"] == ["./data:/work/data:ro"]
 
 
+def test_nothing_is_published_before_the_checks_of_ci_have_passed() -> None:
+    folder = ROOT / ".github" / "workflows"
+    ci = yaml.safe_load((folder / "ci.yml").read_text(encoding="utf-8"))
+    release = yaml.safe_load((folder / "release.yml").read_text(encoding="utf-8"))
+    assert "workflow_call" in ci[True]
+    assert release["jobs"]["checks"]["uses"] == "./.github/workflows/ci.yml"
+    assert release["jobs"]["checks"]["permissions"] == {"contents": "read"}
+    assert release["jobs"]["release"]["needs"] == "checks"
+
+
 def test_the_release_workflow_publishes_the_image_and_attaches_no_results() -> None:
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     workflow = yaml.safe_load(text)

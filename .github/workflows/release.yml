@@ -1,4 +1,5 @@
-# Runs when a version tag such as v1.0.0 is pushed: publishes the image and creates the Release.
+# Runs when a version tag such as v1.0.0 is pushed: runs the checks of the CI workflow, then publishes
+# the image and creates the Release.
 # It can also be started by hand from the Actions tab: a manual run builds the image and checks
 # that the command line starts in it, and publishes nothing.
 # The image holds code only (the Dockerfile copies no data). No result files are attached to the
@@ -16,7 +17,13 @@ permissions:
   packages: write
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   release:
+    needs: checks
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.ref_name }}
