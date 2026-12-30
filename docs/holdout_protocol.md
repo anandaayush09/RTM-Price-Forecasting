@@ -70,3 +70,8 @@ After seeing this result I added a comparison, which was not part of the plan: t
 the two Phase 1 models on the same days, with the settings chosen on the 2025-26 window. The final model has the lowest
 error (817.5 against 825.0 for CatBoost, 840.0 for LightGBM, 865.8 and 877.9 for the Phase 1 models), but its advantage
 over CatBoost is not significant (p = 0.189) and both are in the 90 percent model confidence set.
+
+**Later note (version 0.2.0).** The run above used demand, wind and solar of the day before, which are published too
+late to be used. I ran the same days again with the report of two days before, changing nothing else. That is a second
+run on days already scored, so it does not replace the result above: it gives 813.6 for the final model against 1011.1
+for yesterday's price, and 824.7 for CatBoost (p = 0.101). See section 2.11 of the [report](report.md).

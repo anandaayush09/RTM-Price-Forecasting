@@ -95,30 +95,34 @@ compared it with the page, on the holdout days unless it says otherwise.
 
 | Figure | Python | Report |
 |---|---|---|
-| MAE of the final model | 817.46 | 817.5 |
-| rMAE vs yesterday | 0.809 | 0.809 |
-| Days better than yesterday | 169 of 245 (69.0 percent) | 169 of 245 (69.0 percent) |
-| Coverage 50 and 90 percent (231 days) | 0.530 and 0.904 | 53.0 and 90.4 percent |
-| Mean width of the 90 percent interval | 3155.8 | 3,156 |
-| Cap F1, share of blocks at the cap | 0.648, 8.8 percent | 0.648, 8.8 percent |
-| MAE of the other models, by name | 825.0, 840.0, 865.8, 877.9, 981.1, 1011.1, 1400.0 | the same |
-| Buying, k = 16: flat price, perfect foresight, final model | 3630.2, 1596.8, 1793.5 | 3,630, 1,597, 1,794 |
-| Buying, k = 16: share captured by the final model, yesterday's price | 90.3, 84.4 percent | 90.3, 84.4 percent |
-| Buying, k = 16: gain over yesterday's price per MWh, per day for 1 MW | 120.3, about 481 INR | 120, 481 |
-| Selling, k = 16: share captured by the final model, CatBoost, yesterday's price | 89.0, 89.5, 78.2 percent | the same |
-| Selling, k = 16: gain over yesterday's price per MWh | 359.9 | 360 |
-| Test days, buying, k = 16: flat, perfect foresight, final model, yesterday | 6320.5, 1859.9, 2019.9, 2097.8 | 6,321, 1,860, 2,020, 2,098 |
-| Test days, overview: MAE, rMAE, days better than yesterday, cap F1, share at the cap | 736.0, 0.853, 44 of 60, 0.923, 46.6 percent | the same |
-| Test days, MAE of each of the 15 models | 736.0 (final) to 1929.0 (last week) | the same, to one decimal |
-| Test days, coverage 50 and 90 percent, width of the 90 percent interval | 71.5 and 92.2 percent, 2741.4 | 71.5 and 92.2 percent, 2,741 |
-| Holdout, selling, k = 24: gain over yesterday's price per MWh, per day for 1 MW | 307.3, about 1,844 INR | 307, 1,844 |
-| Holdout, selling, k = 24: share captured, final model, CatBoost, DAM price, yesterday's price, last week | 91.3, 91.1, 88.5, 79.8, 78.5 percent | the same |
-| Holdout, selling, k = 32: perfect foresight, gain over yesterday's price per MWh, per day for 1 MW | 5738, 226.3, about 1,810 INR | 5,738, 226, 1,810 |
-| Holdout, selling, k = 32: share captured, final model, CatBoost, LightGBM, DAM price, yesterday's price, last week | 92.0, 91.6, 92.1, 90.5, 81.3, 80.7 percent | the same |
+| MAE of the final model | 813.63 | 813.6 |
+| rMAE vs yesterday | 0.805 | 0.805 |
+| Days better than yesterday | 171 of 245 (69.8 percent) | 171 of 245 (69.8 percent) |
+| Coverage 50 and 90 percent (231 days) | 52.9 and 90.3 percent | 52.9 and 90.3 percent |
+| Mean width of the 90 percent interval | 3145.8 | 3,146 |
+| Cap F1, share of blocks at the cap | 0.653, 8.8 percent | 0.653, 8.8 percent |
+| MAE of the other models, by name | 824.7, 835.8, 865.8, 877.9, 981.1, 1011.1, 1400.0 | the same |
+| Buying, k = 16: flat price, perfect foresight, final model | 3630.2, 1596.8, 1795.1 | 3,630, 1,597, 1,795 |
+| Buying, k = 16: share captured by the final model, yesterday's price | 90.2, 84.4 percent | 90.2, 84.4 percent |
+| Buying, k = 16: gain over yesterday's price per MWh, per day for 1 MW | 118.7, about 475 INR | 119, 475 |
+| Selling, k = 16: share captured by the final model, CatBoost, yesterday's price | 89.3, 89.2, 78.2 percent | the same |
+| Selling, k = 16: gain over yesterday's price per MWh | 371.5 | 371 |
+| Test days, buying, k = 16: flat, perfect foresight | 6320.5, 1859.9 | 6,321, 1,860 |
+| Test days, buying, k = 16: gain over yesterday's price per MWh, per day for 1 MW | 79.0, about 316 INR | 79, 316 |
+| Test days, overview: MAE, rMAE, days better than yesterday, cap F1, share at the cap | 737.0, 0.854, 42 of 60, 0.923, 46.6 percent | the same (days as 70.0 percent) |
+| Test days, MAE of each of the 15 models | 737.0 (final) to 1929.0 (last week) | the same, to one decimal |
+| Test days, coverage 50 and 90 percent, width of the 90 percent interval | 71.4 and 92.6 percent, 2759.3 | 71.4 and 92.6 percent, 2,759 |
+| Holdout, selling, k = 24: gain over yesterday's price per MWh, per day for 1 MW | 306.9, about 1,841 INR | 307, 1,841 |
+| Holdout, selling, k = 24: share captured, final model, CatBoost, DAM price, yesterday's price, last week | 91.3, 90.9, 88.5, 79.8, 78.5 percent | the same |
+| Holdout, selling, k = 32: perfect foresight, gain over yesterday's price per MWh, per day for 1 MW | 5738.4, 223.8, about 1,790 INR | 5,738, 224, 1,790 |
+| Holdout, selling, k = 32: share captured, final model, CatBoost, LightGBM, DAM price, yesterday's price, last week | 91.9, 91.8, 92.1, 90.5, 81.3, 80.7 percent | the same |
+
+The bars by month average the errors over blocks, while the monthly table in the report averages them over days. Ten
+holdout blocks have no price, so April and May 2025 differ by less than 1 (April 1191.0 against 1190.5).
 
 Filters I tried: the period on the overview, error, interval and value pages for the holdout days, and on every page for the
 test days; buy and sell; k = 16, and k = 24 and 32 for selling on the holdout days. I did not compare buying with k = 24 or 32
-in Power BI. The bars by cap state on the interval page I compared by eye with the values of the report (table R8),
+in Power BI. The bars by cap state on the interval page I compared by eye with the same shares computed in Python,
 not figure by figure.
 
 ## What it does not do

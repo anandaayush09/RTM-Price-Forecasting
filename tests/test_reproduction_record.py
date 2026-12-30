@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -18,6 +20,12 @@ def _load_compare_module() -> ModuleType:
     return module
 
 
+@pytest.mark.needs_files(
+    "original/results/Forecast_RF.csv",
+    "original/results/Forecast_XGB.csv",
+    "repro2020/out/Forecast_RF.csv",
+    "repro2020/out/Forecast_XGB.csv",
+)
 def test_stored_comparison_matches_a_fresh_one(tmp_path: Path) -> None:
     module = _load_compare_module()
     module.main()

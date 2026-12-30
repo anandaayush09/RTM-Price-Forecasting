@@ -1,39 +1,46 @@
 # Forecasting real-time electricity prices on the Indian Energy Exchange
 
-Report on Phase 2. The figures for the 2020-21 data come from the file that came with my first notebook. For the
+Report on Phase 2. The figures for the 2020-21 data come from the file that came with my first notebook, which is not
+included. For the
 2025-26 window I publish scores and summary statistics computed from the exchange prices, not the prices or the
 exchange files (see the [data card](data_card.md) for the terms of use and what I have not asked).
 
 ## Summary
 
-**The question.** Once the day-ahead market (DAM) results of a day are known, how well can I forecast the real-time
-market (RTM) price of each of its 96 blocks, compared with simple forecasts and with the two models of my 2021
-notebook? I asked it on the 111 days of 2020-21 and on a window of 365 days from 1 Nov 2025 to 31 Oct 2026, where the
-last 60 days (2 Sep to 31 Oct 2026) are the test days.
+**The question.** Before bidding for a day opens, how well can I forecast the real-time market (RTM) price of each
+of its 96 blocks, compared with simple forecasts and with the two models of my 2021 notebook? I asked it on the 111
+days of 2020-21 and on a window of 365 days from 1 Nov 2025 to 31 Oct 2026, where the last 60 days (2 Sep to 31 Oct
+2026) are the test days.
 
-**The result.** On the 2020-21 data, five learning models beat the DAM price by 13 to 17 percent in mean absolute error, and I could
-not separate them from one another on 21 days. On the 2025-26 window, almost half of the
-test blocks (46.6 percent) settle at the exchange cap of 10000 INR/MWh. The tuned LightGBM and CatBoost models were
-not significantly better than the same block yesterday (mean absolute error 800.1 and 812.6 against 863.2, p = 0.069
-and 0.117), and the two Phase 1 models were worse than yesterday (955.8 and 987.4). The success criterion that I fixed
-before tuning was not met by any of these models. I then built a two-stage model that first decides whether a block
-settles at the cap. It has a mean absolute error of 736.0, which is 14.7 percent below yesterday's (p = 0.0021) and
-significantly below both Phase 1 models, it is in the 90 percent model confidence set, and it is the best model in all
-five rolling folds. On 22 days after the window (1 to 22 Nov 2026), forecast one day at a time as the daily commands do,
-it scored 650.8 against 901.9 for yesterday.
+**The result.** On the 2020-21 data, five learning models beat the day-ahead market (DAM) price by 13 to 17 percent in
+mean absolute error, and I could not separate them from one another on 21 days. On the 2025-26 window, almost half of
+the test blocks (46.6 percent) settle at the exchange cap of 10000 INR/MWh. The tuned LightGBM and CatBoost models
+were not significantly better than the same block yesterday (mean absolute error 803.4 and 820.4 against 863.2,
+p = 0.079 and 0.161), and the two Phase 1 models were worse than yesterday (955.8 and 987.4). The success criterion
+that I fixed before tuning was not met by any of these models. I then built a two-stage model that first decides
+whether a block settles at the cap. It has a mean absolute error of 737.0, which is 14.6 percent below yesterday's
+(p = 0.0031) and significantly below both Phase 1 models, it is in the 90 percent model confidence set, and it is the
+best model in all five rolling folds. On 32 new days, scored once under rules written down beforehand, it is 21.1
+percent below yesterday's price (652.0 against 825.9, p = 0.0029).
+
+**A correction.** Until version 0.1.1 the model used the demand, wind and solar of the day before the forecast day.
+The grid operator posts that day's report the next morning, after bidding has closed, so those inputs were not
+available in time. All figures here now use the report of two days before. The change is small (736.0 became 737.0 on
+the test days), and section 2.11 sets the old and the new scores side by side.
 
 **A test on days it was not designed on.** I designed the two-stage model after the plain models had missed the
 criterion on the test days, so I fixed a plan in writing and tested the frozen model once on a period I had not
-looked at, 1 Mar to 31 Oct 2025 (245 days). Its mean absolute error was 817.5, against 1011.1 for the same block
-yesterday (19.1 percent lower, p < 0.0001) and 981.1 for the DAM price. It beat yesterday's price in all 8 months, in
-a period where only 8.8 percent of the blocks settle at the cap. Run on the same days, tuned CatBoost is nearly as
-good (825.0) and not significantly worse (p = 0.189), and the other models are worse, so the structure of the
-final model matters mainly when the cap is common.
+looked at, 1 Mar to 31 Oct 2025 (245 days). That one run used the old inputs and gave 817.5. Run again on the same days
+with the corrected inputs, the mean absolute error is 813.6, against 1011.1 for the same block yesterday (19.5 percent
+lower, p < 0.0001) and 981.1 for the DAM price. It beat yesterday's price in all 8 months, in a period where only 8.8
+percent of the blocks settle at the cap. Run on the same days, tuned CatBoost is nearly as good (824.7) and not
+significantly worse (p = 0.101), and the other models are worse, so the structure of the final model matters mainly
+when the cap is common.
 
-**What it does not show.** The settings of the model were chosen on the 2025-26 days, which come after this period, so
-the last test is of the design on other days, not a forecast made ahead of time. The 22 new days are a short check,
-in a month when only 7.3 percent of blocks settled at the cap. Two periods of one market say little about other markets. The tests have little
-power with 60 days. I did not model costs or bidding, so a better forecast is not a trading result.
+**What it does not show.** The settings of the model were chosen on the 2025-26 days, which come after that period, so
+it is a test of the design on other days, not a forecast made ahead of time, and the corrected figure comes from a
+second run on days I had already scored. Two periods of one market say little about other markets. The tests have
+little power with 60 days. I did not model costs or bidding, so a better forecast is not a trading result.
 
 ## 1. Question and setup
 
@@ -50,10 +57,11 @@ exchange files and the demand reports are not part of this repository.
 
 ### 1.3 Tasks
 
-* **Day ahead (main task).** Forecast the 96 RTM blocks of day D once the DAM results of day D are known. Everything
-  up to the end of day D - 1 is known, plus the DAM results of day D.
-* **Intraday.** Forecast a block 1, 2, 4 or 8 blocks after the latest known RTM block. I have not tied these leads to
-  the exchange's gate-closure and result times (see the limitations).
+* **Day ahead (main task).** Forecast the 96 RTM blocks of day D before bidding for its first block opens, at 22:45 on
+  day D - 1. The RTM prices and bids of D - 1 and the DAM results of day D are known by then. The grid operator's report
+  on D - 1 is not, so demand, wind and solar are taken from two and seven days before (section 2.11).
+* **Intraday.** Forecast a block 1, 2, 4 or 8 blocks after the latest known RTM block. The auction clears two blocks at a
+  time, so at bid time the first block of a session is 1 block ahead and the second is 2 (section 2.11).
 
 ### 1.4 Evaluation protocol, fixed before any tuning
 
@@ -367,10 +375,10 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     | Model | MAE | RMSE | rMAE | Cap F1 |
     |---|---|---|---|---|
-    | Final model (two-stage, median of the mixture) | 736.0 | 1644.4 | 0.853 | 0.923 |
-    | Two-stage, hard cap call | 745.1 | 1688.5 | 0.863 | 0.923 |
-    | LightGBM | 800.1 | 1547.9 | 0.927 | 0.894 |
-    | CatBoost | 812.6 | 1535.4 | 0.941 | 0.887 |
+    | Final model (two-stage, median of the mixture) | 737.0 | 1643.8 | 0.854 | 0.923 |
+    | Two-stage, hard cap call | 744.7 | 1683.7 | 0.863 | 0.923 |
+    | LightGBM | 803.4 | 1546.7 | 0.931 | 0.893 |
+    | CatBoost | 820.4 | 1536.6 | 0.950 | 0.880 |
     | Same block yesterday | 863.2 | 1776.0 | 1.0 | 0.909 |
     | TimesFM | 954.1 | 1662.2 | 1.105 | 0.872 |
     | Chronos-Bolt | 955.2 | 1674.7 | 1.107 | 0.844 |
@@ -383,11 +391,11 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     | TFT | 1394.0 | 2208.1 | 1.615 | 0.699 |
     | Same block last week | 1929.0 | 3179.2 | 2.235 | 0.745 |
 
-    * LightGBM (800.1) and CatBoost (812.6) have the lowest MAE of the plain models, 7.3 and 5.9 percent below the same
+    * LightGBM (803.4) and CatBoost (820.4) have the lowest MAE of the plain models, 6.9 and 5.0 percent below the same
       block yesterday (863.2). Both Phase 1 models are worse than yesterday (rMAE 1.107 for XGBoost and 1.144 for the
       random forest), and so is the DAM price (1.229).
-    * The ranking by RMSE differs from the ranking by MAE. CatBoost (1535.4) and LightGBM (1547.9) have a lower RMSE
-      than the final model (1644.4), which forecasts the median and so is closer on most blocks and further off on a few
+    * The ranking by RMSE differs from the ranking by MAE. CatBoost (1536.6) and LightGBM (1546.7) have a lower RMSE
+      than the final model (1643.8), which forecasts the median and so is closer on most blocks and further off on a few
       large misses.
     * LEAR, the best model of 2020-21, is in the lower half here (rMAE 1.201). TimesFM and Chronos-Bolt, as run here,
       are about 10 percent worse than yesterday, and N-HiTS and TFT are worse than that.
@@ -397,10 +405,10 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     | Model | MAE | RMSE | rMAE | Cap F1 |
     |---|---|---|---|---|
-    | Final model (two-stage, median of the mixture) | 992.9 | 1749.1 | 0.772 | 0.791 |
-    | Two-stage, hard cap call | 1017.4 | 1848.7 | 0.791 | 0.791 |
-    | CatBoost | 1054.2 | 1685.6 | 0.82 | 0.663 |
-    | LightGBM | 1073.1 | 1711.2 | 0.834 | 0.669 |
+    | Final model (two-stage, median of the mixture) | 982.3 | 1747.4 | 0.764 | 0.805 |
+    | Two-stage, hard cap call | 994.2 | 1819.4 | 0.773 | 0.805 |
+    | CatBoost | 1043.6 | 1667.5 | 0.811 | 0.667 |
+    | LightGBM | 1059.9 | 1697.4 | 0.824 | 0.666 |
     | N-HiTS | 1148.5 | 1656.8 | 0.893 | 0.533 |
     | LEAR | 1170.2 | 1674.8 | 0.91 | 0.327 |
     | DAM price | 1179.2 | 2067.4 | 0.917 | 0.764 |
@@ -413,7 +421,7 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     | Same block last week | 1747.9 | 2681.9 | 1.359 | 0.596 |
     | MSTL-ETS | 1891.4 | 2390.9 | 1.471 | 0.503 |
 
-    On the validation days yesterday's price is among the weakest forecasts (rMAE 1.000 against 0.82 and 0.83 for
+    On the validation days yesterday's price is among the weakest forecasts (rMAE 1.000 against 0.81 and 0.82 for
     CatBoost and LightGBM). The test days reverse that for the plain models, which is the mismatch between validation
     and test that I saw in 2020-21 too.
 
@@ -422,10 +430,10 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     | Model | Fold 1 | Fold 2 | Fold 3 | Fold 4 | Fold 5 |
     |---|---|---|---|---|---|
-    | Final model (two-stage, median of the mixture) | 1249 | 965 | 993 | 735 | 737 |
-    | Two-stage, hard cap call | 1281 | 999 | 1017 | 752 | 739 |
-    | LightGBM | 1306 | 1014 | 1073 | 815 | 785 |
-    | CatBoost | 1268 | 995 | 1054 | 818 | 807 |
+    | Final model (two-stage, median of the mixture) | 1233 | 978 | 982 | 727 | 747 |
+    | Two-stage, hard cap call | 1259 | 1010 | 994 | 737 | 752 |
+    | LightGBM | 1291 | 997 | 1060 | 817 | 790 |
+    | CatBoost | 1259 | 994 | 1044 | 830 | 811 |
     | Same block yesterday | 1399 | 1183 | 1286 | 803 | 923 |
     | TimesFM | 1377 | 1342 | 1243 | 969 | 939 |
     | Chronos-Bolt | 1325 | 1233 | 1241 | 986 | 925 |
@@ -439,7 +447,7 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     | Same block last week | 1751 | 2241 | 1748 | 1963 | 1895 |
 
     The final model has the lowest MAE in all five folds. LightGBM and CatBoost are below yesterday's price in four of
-    the five folds and above it in fold 4 (815 and 818 against 803).
+    the five folds and above it in fold 4 (817 and 830 against 803).
 
     *Table R4. Intraday MAE on the test days at the leads 1, 2, 4 and 8 blocks, best at lead 1 first. The last known
     price is the latest published RTM price at that lead. Yesterday's price and the DAM price do not depend on the
@@ -447,12 +455,12 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     | Model | Lead 1 | Lead 2 | Lead 4 | Lead 8 |
     |---|---|---|---|---|
-    | Final model (two-stage, median of the mixture) | 268.6 | 399.6 | 515.4 | 620.4 |
-    | Two-stage, hard cap call | 275.1 | 404.1 | 518.9 | 625.9 |
-    | LightGBM | 307.1 | 462.1 | 610.3 | 727.7 |
+    | Final model (two-stage, median of the mixture) | 270.5 | 399.2 | 518.2 | 621.9 |
+    | Two-stage, hard cap call | 278.3 | 401.1 | 523.2 | 632.6 |
+    | LightGBM | 308.4 | 461.4 | 611.2 | 728.2 |
     | Last known price | 320.9 | 559.0 | 955.2 | 1617.8 |
     | TimesFM | 322.9 | 496.3 | 663.3 | 782.8 |
-    | CatBoost | 324.9 | 469.1 | 602.9 | 703.2 |
+    | CatBoost | 325.0 | 471.1 | 602.0 | 703.7 |
     | Last known price moved by the DAM change | 363.3 | 577.6 | 812.1 | 973.5 |
     | Chronos-Bolt | 373.1 | 511.9 | 668.7 | 774.7 |
     | LEAR | 419.8 | 638.4 | 851.6 | 993.3 |
@@ -461,9 +469,9 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     | Same block yesterday | 863.0 | 863.2 | 863.3 | 863.2 |
     | DAM price | 1061.1 | 1061.2 | 1061.0 | 1060.6 |
 
-    The final model has the lowest MAE at every lead (268.6 at lead 1 and 620.4 at lead 8). The last known price
+    The final model has the lowest MAE at every lead (270.5 at lead 1 and 621.9 at lead 8). The last known price
     degrades quickly as the lead grows (320.9 at lead 1, 1617.8 at lead 8) and is worse than yesterday's price at
-    leads 4 and 8. The leads are in blocks and are not tied to the gate-closure times of the exchange.
+    leads 4 and 8. Each lead is scored for every block. Section 2.11 gives each block the lead it has at bid time.
 * **What I understand.**
   * **From the 2020-21 data.** The learning models are about 17 percent better than the DAM price (LEAR 412.43 against
     499.08), and the tests support that gain (p from 0.002 to 0.014 against the best simple forecast). They cannot be
@@ -476,11 +484,11 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   * **From the 2025-26 window.** The ranking of 2020-21 does not carry over. LEAR, the best model there, and the Phase 1
     models are worse than the same block yesterday here, and the plain boosted trees are only a little better. A
     reason may be the cap: almost half of the test blocks settle at 10000, up to 72 blocks of a day do so, and
-    yesterday's price is a better forecast of those blocks (error 383.2) than LightGBM (416.9), which averages and is
+    yesterday's price is a better forecast of those blocks (error 383.2) than LightGBM (428.6), which averages and is
     pulled below the cap. Models that predict the cap (section 2.7) are where the gain is. The pretrained and neural
     models, as I ran them, did not beat yesterday either, so I treat the result as one of this setup and not as a
-    statement about those model families. The plain models are 17 to 18 percent better than yesterday's price on the
-    validation days and 6 to 7 percent better on the test days, which is why I read the five folds and not one period.
+    statement about those model families. The plain models are 18 to 19 percent better than yesterday's price on the
+    validation days and 5 to 7 percent better on the test days, which is why I read the five folds and not one period.
 
 ### 2.6 Significance, uncertainty and errors
 
@@ -496,10 +504,10 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
   | Model | Mean daily MAE difference from yesterday | 95% interval | p vs yesterday | p vs random forest (Phase 1) | p vs XGBoost (Phase 1) |
   |---|---|---|---|---|---|
-  | Final model (two-stage, median of the mixture) | -127.2 | -213.1 to -47.4 | 0.0021 | < 0.0001 | < 0.0001 |
-  | Two-stage, hard cap call | -118.1 | -198.5 to -43.0 | 0.0022 | < 0.0001 | < 0.0001 |
-  | LightGBM | -63.0 | -148.9 to 13.9 | 0.0692 | < 0.0001 | < 0.0001 |
-  | CatBoost | -50.5 | -135.1 to 28.3 | 0.1172 | < 0.0001 | < 0.0001 |
+  | Final model (two-stage, median of the mixture) | -126.1 | -215.5 to -42.6 | 0.0031 | < 0.0001 | < 0.0001 |
+  | Two-stage, hard cap call | -118.5 | -204.7 to -39.8 | 0.0034 | < 0.0001 | < 0.0001 |
+  | LightGBM | -59.7 | -145.4 to 17.3 | 0.0786 | < 0.0001 | < 0.0001 |
+  | CatBoost | -42.8 | -129.3 to 37.0 | 0.1613 | < 0.0001 | < 0.0001 |
   | TimesFM | 90.9 | -6.6 to 180.5 | 0.9681 | 0.1594 | 0.4795 |
   | Chronos-Bolt | 92.1 | 22.3 to 158.1 | 0.9944 | 0.1119 | 0.4919 |
   | XGBoost (Phase 1) | 92.6 | 17.6 to 162.3 | 0.9917 | 0.0056 |  |
@@ -516,21 +524,21 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
   | Model | In the 90% set | Set p-value |
   |---|---|---|
-  | Two-stage, hard cap call | yes | 0.1014 |
-  | Final model (two-stage, median of the mixture) | yes | 0.1014 |
-  | CatBoost | yes | 0.1014 |
-  | DAM price | yes | 0.1014 |
-  | LightGBM | yes | 0.1014 |
-  | Same block yesterday | yes | 0.1014 |
+  | Two-stage, hard cap call | yes | 0.1070 |
+  | Final model (two-stage, median of the mixture) | yes | 0.1070 |
+  | CatBoost | yes | 0.1070 |
+  | DAM price | yes | 0.1070 |
+  | LightGBM | yes | 0.1070 |
+  | Same block yesterday | yes | 0.1070 |
   | MSTL-ETS | no | 0.0004 |
-  | Same block last week | no | 0.008 |
-  | N-HiTS | no | 0.008 |
-  | TFT | no | 0.008 |
-  | XGBoost (Phase 1) | no | 0.008 |
-  | Random forest (Phase 1) | no | 0.008 |
-  | LEAR | no | 0.008 |
-  | TimesFM | no | 0.0088 |
-  | Chronos-Bolt | no | 0.0088 |
+  | Same block last week | no | 0.0078 |
+  | N-HiTS | no | 0.0078 |
+  | TFT | no | 0.0078 |
+  | XGBoost (Phase 1) | no | 0.0078 |
+  | Random forest (Phase 1) | no | 0.0078 |
+  | LEAR | no | 0.0078 |
+  | TimesFM | no | 0.0078 |
+  | Chronos-Bolt | no | 0.0078 |
 
   *Table R6b. The models in the 90 percent set at each intraday lead on the test days.*
 
@@ -543,22 +551,22 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
   * **Success criterion.** It asks for a model that beats the best simple forecast and both Phase 1 models with
     p < 0.05 and is in the 90 percent set. The best simple forecast on these days is yesterday's price. No plain model
-    meets it: LightGBM beats yesterday with p = 0.069 and CatBoost with p = 0.117, and both are inside the set. The
-    final model of section 2.7 meets all three conditions (p = 0.0021 against yesterday, p < 0.0001 against both Phase 1
+    meets it: LightGBM beats yesterday with p = 0.079 and CatBoost with p = 0.161, and both are inside the set. The
+    final model of section 2.7 meets all three conditions (p = 0.0031 against yesterday, p < 0.0001 against both Phase 1
     models, member of the set), with the limit that I designed it after seeing that the plain models did not.
   * **The set is wide.** Six forecasts are in the day-ahead set, among them yesterday's price and the DAM price. With
     60 days the tests cannot separate the leaders from them, even though the final model is significantly better than
     yesterday's price in a pairwise test. The set shrinks at the intraday leads: only the final model is in it at lead
     1, and it and its variant with a hard cap call at the leads 2, 4 and 8.
   * **Where the errors are.** For the final model against yesterday's price on the test days, by time of day the
-    errors are lower in the early hours (567 against 736), in the morning (803 against 939) and in the afternoon (907
-    against 1108), and about equal in the evening (667 against 670). By weekday they are lower on every day except
-    Thursday (898 against 890) and Friday (635 against 587). By price level, they are lower on blocks that settle at the
-    cap (237 against 383), on blocks from 2000 to below 5000 (981 against 1171) and on blocks from 5000 to below the cap
-    (2283 against 2354), and higher on blocks below 2000 (1231 against 1109). The blocks at the cap carry 15.0 percent of
+    errors are lower in the early hours (593 against 736), in the morning (806 against 939) and in the afternoon (912
+    against 1108), and a little lower in the evening (637 against 670). By weekday they are lower on every day except
+    Thursday (907 against 890) and Friday (642 against 587). By price level, they are lower on blocks that settle at the
+    cap (240 against 383), on blocks from 2000 to below 5000 (977 against 1171) and on blocks from 5000 to below the cap
+    (2299 against 2354), and higher on blocks below 2000 (1235 against 1109). The blocks at the cap carry 15.2 percent of
     the absolute error of the final model and 20.7 percent of that of yesterday's price.
 * **What I understand.** The evidence is strong for the Phase 1 models, which are clearly worse than yesterday's price
-  and than every model that sees the cap, and weak for the plain tuned models, which are 6 to 7 percent better than
+  and than every model that sees the cap, and weak for the plain tuned models, which are 5 to 7 percent better than
   yesterday's price and not significantly so. The final model's gain is large and survives the correction for the
   number of comparisons (section 2.7), but the test days are the days on which I chose to build it. The errors are
   spread over the day and the week, not concentrated in one hour or one weekday, and the cheapest blocks are the one place
@@ -577,39 +585,39 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     `scripts/benchmark_intraday.py`; they need the window table, which is not in the repository).
     * **Why two stages.** I gave the plain tuned LightGBM four inputs about the cap in the past: whether the same block a
       day and a week earlier settled at the cap, and the share of cap blocks on the previous day and on the previous
-      seven days. They did not close the gap on the test days (MAE 815.3 against 800.1 without them), and the two-stage model (736.0)
+      seven days. They did not close the gap on the test days (MAE 814.7 against 803.4 without them), and the two-stage model (737.0)
       stayed clearly better; the difference to the plain model is significant (p = 0.0002).
     * **The cap probability.** On the test days it separates cap blocks from the others well and is close to calibrated
-      overall (Brier score 0.0579, area under the curve 0.976, expected calibration error 0.029). It is over-confident
+      overall (Brier score 0.0577, area under the curve 0.975, expected calibration error 0.027). It is over-confident
       where it gives a probability between 0.6 and 0.9. The check is in the limitations.
     * **Many comparisons.** With Holm's correction over the comparisons of the final model with each other forecast, the
-      final model is still significantly better than all of them except its own variant (corrected p = 0.148). The
-      corrected p-value against yesterday's price is 0.0043, and the largest against any other model is 0.0006
-      (LightGBM). Against the same block yesterday it is better in every rolling fold, and significantly so after the
-      correction in three of the five (folds 2, 3 and 5, corrected p = 0.023, 0.023 and 0.021).
+      final model is still significantly better than all of them except its own variant (corrected p = 0.140). The
+      corrected p-value against yesterday's price is 0.0063, and the largest against any other model is 0.0003
+      (DAM price). Against the same block yesterday it is better in every rolling fold, and significantly so after the
+      correction in three of the five (folds 2, 3 and 5, corrected p = 0.031, 0.023 and 0.031).
     * **Recency weighting and recalibration.** I weighted recent days more (half-lives of 30, 60 and 120 days) and
       recalibrated the cap probability with an isotonic regression on the 60 days before each day, and chose among the
-      variants on the validation days only. The variant that won there, a half-life of 60 days with recalibration, scored
-      960.8 against 992.9 for the final model on the validation days, but 762.8 against 736.0 on the test days.
-      Recalibration alone changed the error very little (736.7 against 736.0). The final model
+      variants on the validation days only. The variant that won there, a half-life of 30 days without recalibration,
+      scored 944.4 against 982.3 for the final model on the validation days, but 763.6 against 737.0 on the test days.
+      Recalibration alone changed the error very little (734.8 against 737.0). The final model
       keeps equal weights and the probability as it is.
     * **Intraday.** The same two-stage model on the intraday task has the lowest error of all models at each of the
       four leads on the test days (Table R4), and it is significantly better than the last known price at each of them
       (p < 0.0001). The same caveat as for the day-ahead model applies.
-  * **Against the baselines.** The final model has a mean absolute error of 736.0 on the 60 test days, 14.7 percent below
-    yesterday's price, and 8.0 percent below the plain LightGBM (800.1). Its gain comes from the cap: on blocks at the cap
-    its error is 237.4 against 383.2 for yesterday's price and 416.9 for LightGBM, and on the other blocks it
-    is better than yesterday's price (1171.3 against 1282.2) but not than LightGBM (1134.8). Only the DAM price
+  * **Against the baselines.** The final model has a mean absolute error of 737.0 on the 60 test days, 14.6 percent below
+    yesterday's price, and 8.3 percent below the plain LightGBM (803.4). Its gain comes from the cap: on blocks at the cap
+    its error is 240.2 against 383.2 for yesterday's price and 428.6 for LightGBM, and on the other blocks it
+    is better than yesterday's price (1170.8 against 1282.2) but not than LightGBM (1130.7). Only the DAM price
     has a lower error on cap blocks (95.5), at the price of a much higher error on the others (1903.3).
 
     *Table R7. The final model against the baselines on the 60 test days.*
 
     | Model | MAE | rMAE | RMSE | Cap F1 | MAE on cap blocks | MAE on other blocks |
     |---|---|---|---|---|---|---|
-    | Final model (two-stage, median of the mixture) | 736.0 | 0.853 | 1644.4 | 0.923 | 237.4 | 1171.3 |
-    | Two-stage, hard cap call | 745.1 | 0.863 | 1688.5 | 0.923 | 276.5 | 1154.3 |
-    | LightGBM | 800.1 | 0.927 | 1547.9 | 0.894 | 416.9 | 1134.8 |
-    | CatBoost | 812.6 | 0.941 | 1535.4 | 0.887 | 444.2 | 1134.3 |
+    | Final model (two-stage, median of the mixture) | 737.0 | 0.854 | 1643.8 | 0.923 | 240.2 | 1170.8 |
+    | Two-stage, hard cap call | 744.7 | 0.863 | 1683.7 | 0.923 | 273.9 | 1155.7 |
+    | LightGBM | 803.4 | 0.931 | 1546.7 | 0.893 | 428.6 | 1130.7 |
+    | CatBoost | 820.4 | 0.950 | 1536.6 | 0.880 | 460.7 | 1134.4 |
     | Same block yesterday | 863.2 | 1.0 | 1776.0 | 0.909 | 383.2 | 1282.2 |
     | DAM price | 1060.6 | 1.229 | 2164.9 | 0.879 | 95.5 | 1903.3 |
     | XGBoost (Phase 1) | 955.8 | 1.107 | 1591.1 | 0.801 | 624.1 | 1245.5 |
@@ -617,11 +625,11 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
   * **Intervals.** The 50 and 90 percent intervals come from the mixture and are corrected with the margin learned on
     the 60 days before, by the four levels of how much the model expects the cap (called, likely, possible, unlikely).
-    On the test days the 90 percent interval holds 92.2 percent of the published prices and the 50 percent interval
-    71.5 percent, so the 50 percent interval is too wide. The 90 percent interval is close to its level overall and
-    holds almost all cap blocks (98.8 percent), but only 86.4 percent of the blocks below the cap. When the model
-    calls the cap, 94.4 percent are inside; where it sees the cap as unlikely, 89.0 percent. With the same correction,
-    the plain LightGBM has an interval score of 2971 at 50 percent and 7302 at 90 percent, against 2503 and 5205 for
+    On the test days the 90 percent interval holds 92.6 percent of the published prices and the 50 percent interval
+    71.4 percent, so the 50 percent interval is too wide. The 90 percent interval is close to its level overall and
+    holds almost all cap blocks (99.0 percent), but only 87.0 percent of the blocks below the cap. When the model
+    calls the cap, 95.2 percent are inside; where it sees the cap as unlikely, 89.2 percent. With the same correction,
+    the plain LightGBM has an interval score of 2980 at 50 percent and 7322 at 90 percent, against 2499 and 5170 for
     the final model.
 
     *Table R8. Coverage, mean width and interval score of the corrected intervals on the test days, and coverage by
@@ -629,8 +637,8 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     | Level | Coverage | Mean width | Interval score | Cap blocks | Other blocks | Cap called | Cap likely | Cap possible | Cap unlikely |
     |---|---|---|---|---|---|---|---|---|---|
-    | 50% | 0.715 | 931.0 | 2503.0 | 0.974 | 0.488 | 0.907 | 0.75 | 0.532 | 0.506 |
-    | 90% | 0.922 | 2741.0 | 5205.0 | 0.988 | 0.864 | 0.944 | 0.935 | 0.947 | 0.89 |
+    | 50% | 0.714 | 925.0 | 2499.0 | 0.972 | 0.489 | 0.905 | 0.718 | 0.533 | 0.511 |
+    | 90% | 0.926 | 2759.0 | 5170.0 | 0.990 | 0.870 | 0.952 | 0.914 | 0.942 | 0.892 |
 
   * Note for the reader: I designed this model after the plain models had not met the criterion on the test days, so
     the test days are not a clean one-shot for it.
@@ -650,15 +658,17 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   contains data.
 * **What I found.**
   * **Fresh clone.** The install from the lock file works, the linter, the formatter and the type checker report
-    nothing, and 158 tests pass with 96 percent line coverage, after the data pipeline has run. The pipeline rebuilds
-    `reports/data_quality.json` identically, and the five notebooks run.
+    nothing, and the tests that need no price file pass; the others are skipped. With the 2020-21 price file in place
+    all 202 tests pass, the data pipeline rebuilds `reports/data_quality.json` identically and the five notebooks
+    run. The continuous integration repeats the linting, the type check and the tests on every pull request and on every
+    push to `main` and the feature branches, without the price file.
   * **One definition of the model.** The fit and predict steps of the two-stage model are public functions, and the
     backtest uses the same ones as the daily command line, so there is one implementation of the model.
-  * **The saved model against the backtest.** I refitted on all days before 29, 30 and 31 October 2026 and compared the
-    point forecast and the corrected 50 and 90 percent intervals with the backtest. The difference was 0.0. Running the
-    daily commands on the real window gave the same result, with the price of the last day hidden and then settled, and
-    the calibration table matched the backtest table on all 61 days. The model files are text files with a manifest of
-    checksums, and nothing is pickled.
+  * **The saved model against the backtest.** The daily commands and the backtest call the same functions. Run as a
+    loop over the last ten days of the window, they reproduce the backtest point forecasts exactly (largest difference
+    0.0 on 960 blocks), and the calibration table matches the backtest on all 60 of its days (point forecasts and
+    interval bounds before correction, difference 0.0). The model files are text files with a manifest of checksums, and
+    nothing is pickled.
   * **How long a day takes.** On this laptop (CPU only), refitting the model on all 358 published days takes between 9 and
     19 seconds (two sets of three runs, with medians of 10.4 and 12.5 s) and forecasting one day takes about a third
     of a second. The saved model is 5.2 MB. The command line takes 6 to 11 seconds to start (three runs), mostly
@@ -671,23 +681,18 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     smaller image the command line and the app start, and the app answers on this computer's address only.
   * **New days.** A script (`scripts/new_days_check.py`) runs the daily loop over days and scores it: for each day it
     fits the model on the days before it, forecasts the day with the margins of the calibration table, and then adds the
-    day to the table once its prices are known, as the commands `fit`, `forecast` and `settle` do. Run over the last
-    ten days of the window, it reproduces the backtest forecasts exactly (largest difference 0.0 on 960 blocks). Run
-    over the 22 days after the window (1 to 22 Nov 2026), which neither the model nor its settings had seen, it gives a
-    mean absolute error of 650.8 against 901.9 for yesterday's price over 2112 blocks (27.8 percent lower, better on 15
-    of the 22 days, one-sided Diebold-Mariano p = 0.0074). The 50 and 90 percent intervals hold 55.4 and 94.1 percent
-    of the prices. Only 7.3 percent of these blocks settle at the cap, against 46.6 percent on the test days; the model
-    calls 8.1 percent of them, and the F1 of calling the cap is 0.765 against 0.923 on the test days. The error on cap
-    blocks is 823.0 against 1299.4 for yesterday's price, and on the other blocks 637.1 against 870.4.
+    day to the table once its prices are known, as the commands `fit`, `forecast` and `settle` do. For 1 to 22 Nov
+    2026, days that had already been scored once with the earlier inputs, the error with the corrected inputs is 653.7
+    against 901.9 for yesterday's price and 893.7 for the DAM price (p = 0.0061 against yesterday), and the 50 and 90
+    percent intervals hold 55.7 and 94.1 percent of the prices.
   * **Release workflow.** The continuous integration step that builds the image has run on GitHub and passed. The
-    workflow that publishes the image on a version tag was started by hand once: it built the image and checked that
-    the command line starts in it, and the two steps that push the image and create a release were skipped, as
-    intended. It has not run on a version tag, so publishing itself is untested.
+    workflow that publishes the image on a version tag ran on the tags v0.1.0 and v0.1.1: it built the image, checked
+    that the command line starts in it, pushed it and created the release. Since then I have made it run the checks of
+    the continuous integration first.
 * **What I understand.** The model I evaluated is the model the command line runs, and the saved files reproduce its
   backtest forecasts on the days I checked, which is what I needed before trusting the daily loop. It is still a check
-  of the past. The 22 days after the window show that the loop runs on days it has not seen, including the margins that
-  it learns from its own earlier forecasts, and that the gain over yesterday's price holds there. They are few, and
-  they come from a month with few cap blocks, so they say little about months with many. The size of the image was a
+  of the past. The days of 1 to 22 Nov 2026 were not new to me; the test on days I had not scored is in section 2.11.
+  The size of the image was a
   cost of how the dependencies were organised, not of the model: keeping the benchmark libraries out of it cut it by
   about three quarters.
 
@@ -708,29 +713,36 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   headers differently, one report lists two readings twice with the same values, and four reports have an empty
   reading sheet. Each change has a test. The data have 12 missing RTM blocks, and 424 blocks without demand figures
   in the scored months (a day in each of June to September, about a third of 2 Oct 2025, and a few blocks in March to May).
-* **Result.** Mean absolute error on the 245 days, in INR/MWh (23510 blocks that have every forecast and a price):
+* **Result of the one run.** The plan's run gave a mean absolute error of 817.5 for the final model, against 1011.1 for
+  the same block yesterday (p < 0.0001), and all three conditions of the plan were met. It used the demand, wind and
+  solar of the day before, which are not out in time (section 2.11).
+* **The same days with the corrected inputs.** This is a second run on days I had already scored, so it is not a
+  one-shot test; only the inputs changed. In INR/MWh, on the 23510 blocks that have every forecast and a price:
 
     | Forecast | Mean absolute error | Final model against it (Diebold-Mariano, one-sided) |
     |---|---|---|
-    | Final model | 817.5 | |
-    | Same block yesterday | 1011.1 | statistic -8.44, p < 0.0001 |
-    | DAM price | 981.1 | statistic -6.77, p < 0.0001 |
-    | Same block last week | 1400.0 | statistic -12.32, p < 0.0001 |
+    | Final model | 813.6 | |
+    | Same block yesterday | 1011.1 | statistic -8.50, p < 0.0001 |
+    | DAM price | 981.1 | statistic -6.92, p < 0.0001 |
+    | Same block last week | 1400.0 | statistic -12.31, p < 0.0001 |
 
-    The final model is 19.1 percent below yesterday's price and 16.7 percent below the DAM price. It beats yesterday's
-    price in all 8 months, and all three conditions of the plan are met.
+    The final model is 19.5 percent below yesterday's price and 17.1 percent below the DAM price. It beats yesterday's
+    price in all 8 months, and the three conditions of the plan are still met.
 
     | Month | Final model | Yesterday | DAM price | Last week | Share of blocks at the cap |
     |---|---|---|---|---|---|
-    | Mar 2025 | 683.9 | 868.5 | 790.2 | 1094.0 | 0.071 |
-    | Apr 2025 | 1202.1 | 1312.4 | 1276.1 | 1813.5 | 0.175 |
-    | May 2025 | 986.9 | 1163.1 | 1265.8 | 1800.0 | 0.070 |
-    | Jun 2025 | 770.8 | 975.7 | 964.6 | 1829.0 | 0.107 |
-    | Jul 2025 | 820.9 | 1108.8 | 998.6 | 1260.9 | 0.088 |
-    | Aug 2025 | 815.2 | 1047.8 | 962.1 | 1220.7 | 0.089 |
-    | Sep 2025 | 660.5 | 868.0 | 865.6 | 1192.5 | 0.072 |
-    | Oct 2025 | 605.5 | 749.6 | 731.6 | 1010.6 | 0.033 |
+    | Mar 2025 | 685.0 | 868.5 | 790.2 | 1094.0 | 0.071 |
+    | Apr 2025 | 1190.5 | 1312.4 | 1276.1 | 1813.5 | 0.175 |
+    | May 2025 | 962.9 | 1163.1 | 1265.8 | 1800.0 | 0.070 |
+    | Jun 2025 | 768.2 | 975.7 | 964.6 | 1829.0 | 0.107 |
+    | Jul 2025 | 832.8 | 1108.8 | 998.6 | 1260.9 | 0.088 |
+    | Aug 2025 | 806.0 | 1047.8 | 962.1 | 1220.7 | 0.089 |
+    | Sep 2025 | 667.0 | 868.0 | 865.6 | 1192.5 | 0.072 |
+    | Oct 2025 | 603.0 | 749.6 | 731.6 | 1010.6 | 0.033 |
 
+* **The reports of that period.** Every report behind the 2025-26 window was posted 9.0 to 19.2 hours after its day ended,
+  well before the next bids. For this older period, 191 of 360 reports show a posting date too late for that, most of
+  them before May 2025. They were probably uploaded again later, but I cannot confirm when they first appeared.
 * **The other models on the same days.** After I had seen this result, I also ran the tuned LightGBM and CatBoost
   models and the two Phase 1 models on the same 245 days, with the inputs and settings chosen on the 2025-26 window and
   refitted every day ([`scripts/holdout_comparison.py`](../scripts/holdout_comparison.py)). This was not in the plan, so
@@ -738,9 +750,9 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     | Forecast | Mean absolute error | Error relative to yesterday | Final model against it (p, one-sided) |
     |---|---|---|---|
-    | Final model | 817.5 | 0.809 | |
-    | CatBoost | 825.0 | 0.816 | 0.189 |
-    | LightGBM | 840.0 | 0.831 | 0.0035 |
+    | Final model | 813.6 | 0.805 | |
+    | CatBoost | 824.7 | 0.816 | 0.101 |
+    | LightGBM | 835.8 | 0.827 | 0.0079 |
     | XGBoost (Phase 1) | 865.8 | 0.856 | < 0.0001 |
     | Random forest (Phase 1) | 877.9 | 0.868 | < 0.0001 |
     | DAM price | 981.1 | 0.970 | < 0.0001 |
@@ -748,21 +760,22 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
 
     The final model has the lowest error overall and is in the 90 percent model confidence set, but CatBoost is in
     the set too, and the difference between them (1 percent) is not significant. The final model has the lowest error
-    in 5 of the 8 months. CatBoost is lower in April, May and September, and LightGBM and the other models are lower
-    in some of them by small margins. The Phase 1 models, yesterday's price, the DAM price and LightGBM are outside the set.
-    Here tuned CatBoost and LightGBM beat yesterday's price by 18 and 17 percent (p < 0.0001 for both), so in this period
-    with few cap blocks the plain models would also have met the first condition of the plan.
+    in 6 of the 8 months. CatBoost is lower in April and September, LightGBM is also lower in September, and the Phase 1
+    XGBoost is lower in April by 0.1. The Phase 1 models, yesterday's price, the DAM price and LightGBM are outside the
+    set. Here tuned CatBoost and LightGBM beat yesterday's price by 18 and 17 percent (p < 0.0001 for both), so in this
+    period with few cap blocks the plain models would also have met the first condition of the plan.
 * **What the period is like.** Only 8.8 percent of its blocks settle at the cap, against 46.6 percent on the 2025-26
   test days, so it is a different market state, and the gain does not depend on the cap being common. The model calls
-  the cap less well here (F1 0.648, against 0.923 on the 2025-26 test days), which is expected when it is rare. The
-  intervals behave better than before: 53.0 percent of the published prices fall inside the 50 percent interval and
-  90.4 percent inside the 90 percent interval (231 days with corrected intervals, the first 14 days have none).
+  the cap less well here (F1 0.653, against 0.923 on the 2025-26 test days), which is expected when it is rare. The
+  intervals behave better than on the test days: 52.9 percent of the published prices fall inside the 50 percent
+  interval and 90.3 percent inside the 90 percent interval (231 days with corrected intervals, the first 14 have none).
 * **What it does not show.** The settings of the model were chosen on the 2025-26 days, which come after this period,
   so it is a test of the design on other days, not a forecast made ahead of time. It does not show that the two-stage
   structure is needed: with few cap blocks, the plain CatBoost model is almost as good. The comparison with the other
   models was added after the result and covers only the models named above, without the pretrained or neural ones. The
   holiday list does not cover 2024, so the fitting days of Nov and Dec 2024 have no holiday inputs. It is one period of
-  one market, and the demand reports have gaps. The test of days that come after the window is the daily loop, which I keep running.
+  one market, and the demand reports have gaps. A test on days after the window, fixed in writing beforehand, is in
+  section 2.11.
 * **What I understand.** The result removes my main doubt, that the gain over yesterday's price came from tuning the
   model to the 60 test days: the same model, with the same settings, beats yesterday's price and the DAM price in every
   month of a period that I had not looked at. It also qualifies my main claim. The advantage of the two-stage structure
@@ -776,7 +789,7 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   can move its use to the cheap blocks of a day. I wanted to know what a better forecast of the 96 blocks is worth to it.
 * **What I did.** On each day the load needs 1 MWh in each of k blocks and chooses the k blocks with the lowest
   forecast (a seller chooses the k with the highest). The forecast is the one that exists once the DAM results of the
-  day are known, so no input is used that is not available then. I compare the mean price of the chosen blocks with
+  day are known and before bidding opens (section 2.11). I compare the mean price of the chosen blocks with
   four references: a flat profile (the mean of the day), perfect foresight (the best k blocks in hindsight), the same
   block yesterday and the DAM price. The share of the possible saving that a forecast captures is
   (flat - chosen) / (flat - perfect foresight). Only days with all 96 prices count: 242 of the 245 holdout days and all 60
@@ -788,16 +801,16 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     |---|---|---|---|---|
     | Flat profile | 3630.2 | | 3630.2 | |
     | Perfect foresight | 1596.8 | 100 % | 6977.9 | 100 % |
-    | Final model | 1793.5 | 90.3 % | 6608.2 | 89.0 % |
-    | CatBoost | 1794.7 | 90.3 % | 6624.9 | 89.5 % |
+    | Final model | 1795.1 | 90.2 % | 6619.8 | 89.3 % |
+    | CatBoost | 1788.6 | 90.6 % | 6617.0 | 89.2 % |
     | Random forest (Phase 1) | 1784.6 | 90.8 % | 6613.9 | 89.1 % |
     | DAM price | 1830.2 | 88.5 % | 6465.7 | 84.7 % |
     | Same block yesterday | 1913.8 | 84.4 % | 6248.3 | 78.2 % |
     | Same block last week | 1961.3 | 82.1 % | 6163.9 | 75.7 % |
 
-    Against yesterday's price the final model saves 120.3 INR/MWh when buying and gains 359.9 when selling. For a
-    load of 1 MW that moves its use to the 16 chosen blocks (4 MWh a day) the saving is about 481 INR a day. On the 60
-    test days the final model buys at 2019.9 against 2097.8 for yesterday's price (flat 6320.5, perfect foresight
+    Against yesterday's price the final model saves 118.7 INR/MWh when buying and gains 371.5 when selling. For a
+    load of 1 MW that moves its use to the 16 chosen blocks (4 MWh a day) the saving is about 475 INR a day. On the 60
+    test days the final model buys at 2018.8 against 2097.8 for yesterday's price (flat 6320.5, perfect foresight
     1859.9), and captures 96.4 percent of the saving against 94.7 percent.
 
     ![Value page of the report, holdout days, buying in 16 blocks](figures/powerbi_value.png)
@@ -807,8 +820,8 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     ![Page on where the error is, holdout days](figures/powerbi_errors.png)
     ![Page on the intervals, holdout days](figures/powerbi_intervals.png)
 
-    The numbers in the report agree with the scripts: on the holdout days the overview shows an error of 817.5 and
-    the interval pages show 53.0 and 90.4 percent coverage, as in section 2.9.
+    The numbers in the report agree with the scripts: on the holdout days the overview shows an error of 813.6 and
+    the interval pages show 52.9 and 90.3 percent coverage, as in section 2.9.
 * **What it does not show.** The load is a price taker: its choice does not move the price, it has no ramp,
   storage or comfort limits, and it can place its use in any block. A real load is less flexible, and the saving
   shrinks. The final model is no better than the other tuned models at choosing blocks: for buying, the Phase 1
@@ -822,25 +835,96 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   lowest mean absolute error on these days, yet for a buyer who only needs the cheapest blocks it is no better than
   the plain tuned models: they pick blocks of almost the same price. I did not test why. A likely reason is that the
   models agree on which blocks are cheap and differ mainly on the size of the spikes and on the cap, which this
-  choice does not use. What the buyer gains is against yesterday's price (90.3 against 84.4 percent of the possible
+  choice does not use. What the buyer gains is against yesterday's price (90.2 against 84.4 percent of the possible
   saving on the holdout days) and, by less, against the DAM price (88.5 percent). I would show this page next to the
   error page, because it says what the forecast is worth in rupees and where a lower error does not reach.
 
+### 2.11 What is known at bid time, and a test on new days
+
+* **Why.** A backtest is honest only if every input existed when the forecast was needed. A file's own date says which
+  day it describes, not when I could have read it.
+* **What I found.** The grid operator posts the report on a day the next morning. Every report behind the 2025-26 window
+  was posted 9.0 to 19.2 hours after its day ended. The Grid Code closes bidding for the first block of day D at 23:00
+  on D - 1, after it opens at 22:45 (regulation 49(1)(q), quoted in the CERC staff paper of April 2026). So the demand,
+  wind and solar of D - 1, which the model used up to version 0.1.1, did not exist yet. This was a look-ahead.
+* **What I did.** I set the lag of these inputs to two days (and seven), for all blocks, from the timetable and before
+  seeing any score, and changed nothing else: the same model, settings and seed. Each group of inputs now has a source
+  and the time that source is published, a test fails if a group would not be out by 22:45 on D - 1, and another changes
+  the reports of D - 1 and checks that no input of day D moves.
+
+    | Inputs | Published | Newest value used |
+    |---|---|---|
+    | Calendar | known in advance | day D |
+    | DAM prices and bids | by the afternoon of D - 1 (from secondary sources) | day D |
+    | RTM prices and bids | the last session of D - 1 clears by 22:45 | D - 1 |
+    | Demand, wind, solar, net demand | the morning after the day | D - 2 |
+
+* **What changed.** Mean absolute error before and after, in INR/MWh:
+
+    | Run | Days | Old inputs (D - 1) | Corrected (D - 2) |
+    |---|---|---|---|
+    | Final model, test days | 60 | 736.0 | 737.0 |
+    | LightGBM, test days | 60 | 800.1 | 803.4 |
+    | CatBoost, test days | 60 | 812.6 | 820.4 |
+    | Final model, validation days | 30 | 992.9 | 982.3 |
+    | Final model, holdout days | 245 | 817.5 | 813.6 |
+
+    The effect is small, and not one way: the test error rose by 1.0 and the validation and holdout errors fell. The
+    success criterion of section 1.4 is still met. On the test days the final model's error rose between 00:00 and
+    04:00 (530 to 560) and fell between 20:00 and 24:00 (691 to 665). The models that use no demand, wind or solar were
+    not rerun and give the same forecasts. The two Phase 1 models keep the inputs of my 2021 notebook, which include the
+    demand of D - 1, so the comparison favours them.
+* **How fast the model ages.** On the 60 test days, fitting the model on the day of the forecast gives 737.0, 7 days
+  before 748.9 and 30 days before 754.9. With the latest grid report missing, the same daily model gives 769.1. Daily
+  refitting stays.
+* **Real bidding times, intraday.** The real-time market clears two blocks at a time, so when a session opens the latest
+  cleared block is 1 block before its first block and 2 before its second. Giving each block that lead, on the test days
+  (5754 blocks), in INR/MWh:
+
+    | Forecast at bid time | MAE | Relative to the last known price |
+    |---|---|---|
+    | Final model | 363.2 | 0.759 |
+    | Two-stage, hard cap call | 367.4 | 0.768 |
+    | LightGBM | 415.0 | 0.867 |
+    | CatBoost | 427.8 | 0.894 |
+    | TimesFM | 446.3 | 0.933 |
+    | Chronos-Bolt | 476.1 | 0.995 |
+    | Last known price | 478.6 | 1.000 |
+    | Same block yesterday | 863.2 | 1.804 |
+    | DAM price | 1061.2 | 2.217 |
+
+    The final model is better than the last known price (p < 0.0001), and only it and its hard-call variant are in the 90
+    percent model confidence set. One forecast is quick enough: on this laptop, building the inputs takes under a second,
+    the daily fit about 11 seconds and one forecast 10 milliseconds, against 15 minutes for a block. The validation days
+    show the same order for the first places, with the hard-call variant slightly ahead (453.2 against 460.6).
+* **A test on new days.** I wrote the rules down before any score ([`forward_protocol.md`](forward_protocol.md)):
+  the code fixed by the tag `forward-freeze`, the days 23 Nov to 24 Dec 2026, one run, one main question (is the error
+  lower than yesterday's price?), and three outcomes fixed in advance. **The result is "passed":** 652.0 against 825.9
+  for yesterday's price (21.1 percent lower, p = 0.0029) and 886.3 for the DAM price, lower than yesterday's price on 21
+  of the 32 days. The share of blocks at the cap was 26.0 percent, and the F1 of calling the cap 0.878. The 90 percent
+  interval held 94.8 percent of the prices and the 50 percent interval, which is too wide, 60.4 percent. So the gain
+  held where the cap share differed again, on one period of 32 days and against the simple forecasts only.
+* **What it does not show.** The publication time of the DAM results comes from secondary sources. The regulator's
+  staff proposed a shorter timetable for this market in 2026 (a proposal, not a rule), which would move the deadline. The 2020-21 data has demand of the day before from a different source whose timing I do not know.
+* **What I understand.** The gain of the final model did not depend on the inputs that were not there in time. I had
+  checked that no input moves when future values change, but not when each input is published, and that is the check I
+  now make first.
+
 ## 3. Conclusion
 
-On the 2025-26 window the same block yesterday is hard to beat: the tuned LightGBM and CatBoost models are 6 to 7
+On the 2025-26 window the same block yesterday is hard to beat: the tuned LightGBM and CatBoost models are 5 to 7
 percent better in mean absolute error and not significantly so on the 60 test days, and my two models of 2021 are
 worse. What made the difference is the exchange cap, which almost half of the test blocks hit. A two-stage model that
-first decides whether a block settles at the cap is 14.7 percent better than yesterday's price (p = 0.0021), is
-significantly better than the Phase 1 models and the plain tuned models, is the best in all five rolling folds and at
-every intraday lead, and keeps an advantage of 27.8 percent on 22 later days. Because the model was designed after its
-first test, I wrote down a plan and scored it once on a period that played no part in the design (1 Mar to 31 Oct
-2025, with few cap blocks): it is 19.1 percent better than yesterday's price and 16.7 percent better than the DAM price,
-and better than yesterday's price in every month, although a plain tuned CatBoost model is nearly as good there. So the answer to my question is yes, with two conditions: the
-forecast has to treat the cap explicitly, and the claim holds for one market, on a design that was chosen on one year.
-Next, I would keep the daily commands running and score the frozen model on the days that follow, repeat the full
-comparison on the earlier period, check the gate-closure times so that the intraday leads match the market, and look
-at how the intervals behave when the cap share changes.
+first decides whether a block settles at the cap is 14.6 percent better than yesterday's price (p = 0.0031), is
+significantly better than the Phase 1 models and the plain tuned models, and is the best in all five rolling folds and
+at every intraday lead. Because the model was designed after its first test, I wrote down a plan and scored it once on
+a period that played no part in the design (1 Mar to 31 Oct 2025, with few cap blocks); run again with inputs that are
+known at bid time, it is 19.5 percent better than yesterday's price there, 17.1 percent better than the DAM price and
+better than yesterday's price in every month, although a plain tuned CatBoost model is nearly as good. On 32 new days
+at the end of 2026, scored once, it is 21.1 percent better than yesterday's price and 26.4 percent better than the DAM
+price. So the answer to my question is yes, with two conditions: the forecast has to treat the cap explicitly, and the
+claim holds for one market, on a design that was chosen on one year. Next, I would keep the daily commands running,
+repeat the full comparison on the earlier period, and look at how the intervals behave when the cap share changes.
 
 ## 4. Limitations
 
@@ -871,8 +955,9 @@ Besides these, 27 of the 39 printed values of the original notebook are identica
 
 * Tests for the leakage of future values into inputs, for the borders between training, validation and test days, for
   each measure against values worked out by hand, and for repeatability with fixed seeds.
-* A fresh clone: install from the lock file, lint, type check, the full test suite, the data pipeline with its report
-  compared to the committed one, and the notebooks.
+* A fresh clone: install from the lock file, lint, type check and the tests that need no price file. With the price
+  file in place: the full test suite, the data pipeline with its report compared to the committed one, and the
+  notebooks.
 * A scan of every commit and the tree for private paths, non-ASCII text, trailers and secrets.
 * Every reference in Appendix D checked at the DOI registry or on its arXiv record, with the exceptions stated there.
 * I looked at each of the 16 figures in `docs/figures` once, against the numbers in the text. Fifteen are in the report.
@@ -954,6 +1039,13 @@ says that I read the paper in full.
   note on the last page).
 * Romano, Y., Patterson, E. and Candes, E. J. (2019). Conformalized quantile regression. *Advances in Neural Information
   Processing Systems* 32, 3538-3548. arXiv:1905.03222 (the proceedings page itself was not opened).
+
+**Market rules**
+
+* Central Electricity Regulatory Commission, staff (April 2026). Discussion paper on shortening the scheduling timeline
+  for real time markets in India.
+  https://energy.prayaspune.org/images/pdf/Staff_Paper-Shortening__scheduling_Timeline_for_RTM_in_India.pdf (a copy
+  hosted by a third party; I read the parts on the timetable, which quote regulation 49 of the Grid Code).
 
 **Related work on electricity prices**
 

@@ -1,8 +1,10 @@
 import pandas as pd
+import pytest
 
 from rtm_forecast.audit import build_report, identical_days, missing_runs, repeated_runs
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_missing_runs_on_real_data(clean_table: pd.DataFrame) -> None:
     runs = missing_runs(clean_table)
     assert len(runs) == 6
@@ -24,6 +26,7 @@ def test_missing_run_at_end_of_table() -> None:
     ]
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_report_counts(clean_table: pd.DataFrame) -> None:
     report = build_report(clean_table)
     assert report["rows"] == 10656
@@ -32,6 +35,7 @@ def test_report_counts(clean_table: pd.DataFrame) -> None:
     assert report["rtm_columns_missing_together"] is True
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_repeated_runs_on_real_demand(clean_table: pd.DataFrame) -> None:
     runs = repeated_runs(clean_table, "demand", 4)
     assert len(runs) == 16
@@ -50,6 +54,7 @@ def test_repeated_runs_threshold_is_inclusive() -> None:
     assert repeated_runs(table, "demand", 4) == []
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_identical_days_on_real_demand(clean_table: pd.DataFrame) -> None:
     assert identical_days(clean_table, "demand") == [
         ["2020-12-10", "2020-12-17"],

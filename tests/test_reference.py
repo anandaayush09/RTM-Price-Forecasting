@@ -21,6 +21,11 @@ from rtm_forecast.reference import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.needs_files(
+    "data/raw/price_data.csv",
+    "original/results/Forecast_RF.csv",
+    "original/results/Forecast_XGB.csv",
+)
 RESULTS = ROOT / "original" / "results"
 
 

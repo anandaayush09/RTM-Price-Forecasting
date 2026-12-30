@@ -32,6 +32,7 @@ def features(
     return build_features(clean_table, feature_params, holidays)
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_shape_columns_and_target(features: pd.DataFrame, feature_params: FeatureParams) -> None:
     assert len(features) == 9984
     assert features["date"].min() == pd.Timestamp("2020-10-08")

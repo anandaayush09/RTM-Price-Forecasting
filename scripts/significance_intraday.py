@@ -4,7 +4,8 @@
 
 Reads the prediction files of the intraday comparison (private, under
 .project-local/results_intraday) and, for each lead, tests on the daily mean absolute error of
-the 60 test days:
+the 60 test days. The same tests are run once more on the "at bid time" forecasts, where each
+block has the lead it has when bidding for it opens (1 or 2 blocks):
 
 * Diebold-Mariano (one-sided, small-sample correction): does model A beat the reference?
   References: the last known price (the natural intraday baseline) and yesterday's price (the
@@ -19,6 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from rtm_forecast.intraday_features import at_bid_time
 from rtm_forecast.metrics import daily_mae
 from rtm_forecast.significance import bootstrap_difference, diebold_mariano, model_confidence_set
 
@@ -57,28 +59,42 @@ def dm_table(losses: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def test_period(forecasts: pd.DataFrame, title: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Both tests on the test days, on the blocks that every model has."""
+    part = forecasts[forecasts["period"] == "test"]
+    seen = part.groupby(["date", "block"])["model"].transform("nunique")
+    part = part[seen == part["model"].nunique()]
+    losses = daily_mae(part).dropna(axis=1)
+    print(f"\n===== {title}, test: {len(losses)} days, {losses.shape[1]} models =====")
+    table = dm_table(losses)
+    shown = table[~table["model"].isin(BASELINES)]
+    print("\nDiebold-Mariano (p = chance of such a gap if the model were no better):")
+    print(shown.round(4).to_string(index=False))
+    mcs = model_confidence_set(losses, alpha=0.10)
+    print("\n90 percent model confidence set:")
+    print(mcs.round(4).to_string())
+    return table, mcs.reset_index(names="model")
+
+
 def main() -> None:
     result = collect()
     dm_all, mcs_all = [], []
     for lead, by_lead in result.groupby("lead"):
-        part = by_lead[by_lead["period"] == "test"]
-        seen = part.groupby(["date", "block"])["model"].transform("nunique")
-        part = part[seen == part["model"].nunique()]
-        losses = daily_mae(part).dropna(axis=1)
-        print(f"\n===== lead {lead}, test: {len(losses)} days, {losses.shape[1]} models =====")
-        table = dm_table(losses)
+        table, mcs = test_period(by_lead, f"lead {lead}")
         table.insert(0, "lead", lead)
+        mcs.insert(1, "lead", lead)
         dm_all.append(table)
-        shown = table[~table["model"].isin(BASELINES)]
-        print("\nDiebold-Mariano (p = chance of such a gap if the model were no better):")
-        print(shown.drop(columns="lead").round(4).to_string(index=False))
-        mcs = model_confidence_set(losses, alpha=0.10)
-        mcs.insert(0, "lead", lead)
-        mcs_all.append(mcs.reset_index(names="model"))
-        print("\n90 percent model confidence set:")
-        print(mcs.drop(columns="lead").round(4).to_string())
+        mcs_all.append(mcs)
     pd.concat(dm_all).to_csv(OUT / "significance_dm.csv", index=False)
     pd.concat(mcs_all).to_csv(OUT / "significance_mcs.csv", index=False)
+
+    both = result[result["lead"].isin([1, 2])]
+    have = both.groupby("model")["lead"].nunique()
+    table, mcs = test_period(
+        at_bid_time(both[both["model"].isin(have[have == 2].index)]), "at bid time"
+    )
+    table.to_csv(OUT / "significance_bid_time_dm.csv", index=False)
+    mcs.to_csv(OUT / "significance_bid_time_mcs.csv", index=False)
 
 
 if __name__ == "__main__":

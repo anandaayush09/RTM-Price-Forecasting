@@ -72,4 +72,36 @@ days together is secondary.
 
 ## Result
 
-Not run yet.
+Run once, on 29 Dec 2026. **Passed.** From 23 Nov to 24 Dec the final model's mean absolute error was lower than that of
+the same block yesterday (652.0 against 825.9 INR/MWh, 21.1 percent lower, p = 0.0029). It was lower on 21 of the 32
+days.
+
+| | 23 Nov to 24 Dec (the test) | 1 to 22 Nov | All 54 days |
+|---|---|---|---|
+| Days and blocks | 32 and 3072 | 22 and 2112 | 54 and 5184 |
+| Final model, mean absolute error | 652.0 | 653.7 | 652.7 |
+| Same block yesterday | 825.9 | 901.9 | 856.9 |
+| DAM price | 886.3 | 893.7 | 889.3 |
+| Same block last week | 1086.1 | 1386.5 | 1208.5 |
+| p against yesterday | 0.0029 | 0.0061 | 0.0001 |
+| Prices inside the 50 percent interval | 60.4 percent | 55.7 percent | 58.5 percent |
+| Prices inside the 90 percent interval | 94.8 percent | 94.1 percent | 94.5 percent |
+| Blocks at the cap | 26.0 percent | 7.3 percent | 18.4 percent |
+| F1 of calling the cap | 0.878 | 0.764 | 0.858 |
+
+Against the DAM price and against last week the p-values are below 0.0001 in all three columns. The 50 percent interval
+is too wide. I added one check that the rules did not ask for: counting up to five days of correlation between the daily
+differences, the p-value against yesterday on the test days stays at 0.005 or below.
+
+**What differed from the plan.**
+
+* The exchange files were downloaded on 28 and 29 Dec, except the DAM results of 23 Nov, the first test day. These come
+  from a file I had downloaded on 23 Nov, before the tag. The daily reports of the 32 test days were downloaded after
+  the tag was on the server.
+* The first build of the table stopped, because my folder of daily reports also held older reports without the sheet
+  that the loader reads. I pointed a copy of the settings at a folder with only the months of the window. Apart from
+  this folder, the end date and the output files, the settings are the tagged ones. No code, model setting or value
+  changed, and the new table equals the earlier ones up to 22 Nov.
+
+**What this does not show.** It is one period of 32 days. I did not run the other learning models on it, so it does not
+say whether a plain model would have done as well. The prices had already been published when I wrote the rules.

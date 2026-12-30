@@ -8,7 +8,7 @@ What data the project uses, where it comes from, and what I did to it.
 |---|---|---|
 | Period | 1 Oct 2020 to 19 Jan 2021 | 1 Nov 2025 to 31 Oct 2026 |
 | Size | 111 days, 10656 blocks | 365 days, 35040 blocks |
-| In this repository | `data/raw/price_data.csv`, unchanged | no, built locally from files I do not redistribute |
+| In this repository | no, I do not redistribute the file | no, built locally from files I do not redistribute |
 
 A block is 15 minutes, so a day has 96 blocks.
 
@@ -22,11 +22,13 @@ A block is 15 minutes, so a day has 96 blocks.
 * **Government of India holiday lists.** The office memoranda of the Department of Personnel and Training for
   2020, 2025 and 2026 (see `config/holidays.yaml`, which names each document). They list central government
   holidays only.
-* **The 2020-21 file.** `data/raw/price_data.csv` comes with my 2021 notebook. Its README names the IEX
-  website for prices and bids and the Vidyut Pravah site for demand.
+* **The 2020-21 file.** `price_data.csv` came with my 2021 notebook, whose README names the IEX website for prices
+  and bids and the Vidyut Pravah site for demand. It is not in the current files. To rebuild the 2020-21 results, put a
+  copy in `data/raw/`; its columns are `Date` (day-month-year), `TimeblockId` (1 to 96), `DAM_Price`, `RTM_Price`,
+  `RTM_Purchase_Bid`, `RTM_Selling_Bid`, `DAM_Purchase_Bid`, `DAM_Selling_Bid` and `Demand`.
 
-See Terms of use below for what I have and have not checked. The 2025-26 files are not in the repository, and no
-prices per block from them are published here; the report gives scores and summary statistics computed from them.
+See Terms of use below for what I have and have not checked. No price file is in the current files; the report gives
+scores and summary statistics computed from the prices.
 
 ## Terms of use
 
@@ -34,10 +36,10 @@ prices per block from them are published here; the report gives scores and summa
   website belongs to IEX and its licensors, that it may be used for personal, non-commercial purposes only, that it
   must not be downloaded, copied, extracted or distributed unless IEX expressly allows it, and that IEX must be
   credited as the source. I found no separate market-data licence. I do not read the terms as permitting a public
-  repository to hold files or tables of exchange prices, so I publish none for 2025-26. I do publish scores and
-  summary statistics computed from the prices, and I have not asked the exchange whether that is allowed. I do not
-  know whether the 2020-21 file that came with my 2021 notebook may stay here. Everything else here is my own code, tests and
-  descriptions.
+  repository to hold files or tables of exchange prices, so the current files hold none; the saved outputs of the
+  notebooks still show a few sample rows of the 2020-21 data. I do publish scores and summary statistics computed from
+  the prices, and I have not asked the exchange whether that is allowed. Everything else here is my own code, tests
+  and descriptions.
 * **Grid-India and the holiday lists.** I have not checked the terms of the daily power supply position reports or of
   the government holiday memoranda.
 * **Source of the data.** The IEX data come from the exchange. This project is not affiliated with it and is not
@@ -78,9 +80,12 @@ input group against it. The 2020-21 demand came from another website, and I do n
   (`demand_suspect`), not dropped or edited.
 * **Demand definition.** The demand figure counts storage load from mid-2026 and did not before. For the models I
   use demand without storage load, so that it means the same thing all year.
-* **Gaps for the models.** Where a model needs a filled price history, I fill short gaps in a straight line
-  inside the day, using only earlier values. I chose this over carrying the last value forward by hiding known
-  values and comparing the two.
+* **Gaps for the models.** Where a model needs a filled price history, I fill each gap with a straight line between
+  the value before it and the value after it, never using a value of a later day (a gap that runs to the end of a
+  day keeps the last value before it). The day-ahead forecast reads completed days only, so it sees nothing from the
+  future. The intraday inputs use the same fill, so next to the 14 missing blocks (15 April and 15 May 2026) a row
+  can see a price from later that day; both dates are before the first scored day. I chose a straight line over
+  carrying the last value forward by hiding known values and comparing the two.
 * **Bounds.** Contracts reject prices outside 0 to 20000, bid volumes outside 0 to 200000 MW and demand outside
   50000 to 300000 MW. These bounds only catch broken rows; they are not market rules, and the bid bound is an
   assumption because I found no published limit.

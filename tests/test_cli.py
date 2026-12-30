@@ -16,6 +16,7 @@ from test_psp import sheet as psp_sheet
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_clean_then_audit_writes_outputs(tmp_path: Path) -> None:
     settings = yaml.safe_load((ROOT / "params.yaml").read_text(encoding="utf-8"))
     settings["data"]["raw_path"] = str(ROOT / "data" / "raw" / "price_data.csv")
