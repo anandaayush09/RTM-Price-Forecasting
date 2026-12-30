@@ -32,6 +32,7 @@ def test_yesterday_uses_the_same_block_a_day_earlier() -> None:
     assert fill(values, "yesterday")[150] == values[54]
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_linear_fill_is_best_on_the_real_prices(clean_table: pd.DataFrame) -> None:
     result = evaluate_methods(clean_table["rtm_price"].to_numpy(), length=2, trials=300, seed=0)
     assert result["MAE"].idxmin() == "linear"
@@ -45,6 +46,7 @@ def test_asinh_round_trip() -> None:
     np.testing.assert_allclose(transform.inverse(transform.forward(values)), values)
 
 
+@pytest.mark.needs_files("data/raw/price_data.csv")
 def test_asinh_removes_most_of_the_skew(clean_table: pd.DataFrame) -> None:
     prices = clean_table["rtm_price"].dropna().to_numpy()
     scale = choose_scale(prices[: 90 * 96], [50, 100, 250, 500, 1000, 2000])

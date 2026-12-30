@@ -78,6 +78,9 @@ This page lists what the work does not show, and what I would do next.
   distributing it without permission (see the data card). This repository therefore holds no 2025-26 price files
   or prices per block. It does publish scores and summary statistics computed from them, and I have not asked the
   exchange whether that is allowed. I have not checked the terms of the other sources.
+* **Checks that need the price file.** The 2020-21 price file is not included either, so on a fresh clone and in
+  continuous integration the tests of the published 2020-21 numbers are skipped and the notebooks are not run. The
+  tests of behaviour run there on made-up values.
 
 ## Future scope
 

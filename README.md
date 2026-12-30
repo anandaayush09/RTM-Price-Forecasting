@@ -17,8 +17,8 @@ time, 363.2 against 478.6 for the last known price. The details and their limits
 
 * **Phase 1 - Baseline.** My first notebook, from 2021. It forecasts one test day (19 Jan 2021) with a random forest and
   XGBoost on 111 days of 15-minute data. It is kept in [`original/`](original/) as it was, except that its
-  Colab link now points to this repository. Its forecasts are in `original/results/` and its data in
-  `data/raw/price_data.csv`.
+  Colab link now points to this repository. Its forecast and data files are exchange prices and are not included
+  (see [Data](#data)).
 * **Phase 2 - Extension.** This repository. I rebuilt the work as a data pipeline and a fair benchmark, and I
   turned the best forecast into a command line and an app.
 
@@ -143,9 +143,11 @@ flowchart TD
 
 ```
 uv sync
-uv run dvc repro          # rebuilds the 2020-21 data tables and the quality report
-uv run pytest             # some tests read the tables that dvc repro builds
+uv run pytest             # tests that need the price files are skipped without them
 ```
+
+With the 2020-21 price file in `data/raw/price_data.csv` (not included, see [Data](#data)), `uv run dvc repro`
+rebuilds the tables and the quality report, and the skipped tests and the notebooks in `notebooks/` run too.
 
 ## Forecasting a day
 
@@ -201,11 +203,11 @@ model and how I checked the pages against the Python figures. The tables hold pr
 
 The exchange files and the demand reports of 2025-26 are not included, and I do not redistribute them.
 `docs/data_card.md` names the sources and describes what I did with them. The exchange's terms of use limit its
-content to personal, non-commercial use and do not allow copying or distributing it without permission. This
-repository holds no exchange files and no prices per block from 2025-26. It holds scores and summary statistics
-computed from them, which I have not cleared with the exchange. I have not checked the terms of the other sources. The
-2020-21 file in `data/raw/` came with my 2021 notebook. Read the terms of use of each source before you share a file
-or a table of prices.
+content to personal, non-commercial use and do not allow copying or distributing it without permission. The current
+files therefore hold no price files and no result files with prices per block, from 2020-21 or from 2025-26; the saved
+outputs of the notebooks still show a few sample rows of the 2020-21 data. They hold scores and summary statistics
+computed from the prices, which I have not cleared with the exchange. I have not checked the terms of the other
+sources. Read the terms of use of each source before you share a file or a table of prices.
 
 ## Citing
 
@@ -218,5 +220,4 @@ See [`LIMITATIONS_AND_FUTURE_SCOPE.md`](LIMITATIONS_AND_FUTURE_SCOPE.md).
 ## Licence
 
 The code of Phase 2 is under the MIT licence, see [`LICENSE`](LICENSE). The data are not covered by it: see
-`docs/data_card.md`. `original/` is my 2021 notebook, kept as it was, and `data/raw/` holds exchange data. Neither is
-part of what the licence covers.
+`docs/data_card.md`. `original/` is my 2021 notebook, kept as it was; it is not part of what the licence covers.

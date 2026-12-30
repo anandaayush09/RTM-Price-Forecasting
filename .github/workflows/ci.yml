@@ -26,10 +26,6 @@ jobs:
         run: |
           docker build -t rtm-forecast .
           docker run --rm rtm-forecast --help
-      - name: Rebuild the data pipeline and compare the quality report
-        run: |
-          uv run dvc repro
-          git diff --exit-code reports/data_quality.json
+      # The data pipeline, the notebooks and the tests of published numbers need the price file, which is not in the
+      # repository. They run where the file is; here the tests of behaviour run on made-up values.
       - run: uv run pytest --cov=rtm_forecast --cov-report=term-missing
-      - name: Execute notebooks
-        run: uv run python scripts/execute_notebooks.py --check

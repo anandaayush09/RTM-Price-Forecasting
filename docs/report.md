@@ -1,6 +1,7 @@
 # Forecasting real-time electricity prices on the Indian Energy Exchange
 
-Report on Phase 2. The figures for the 2020-21 data come from the file that came with my first notebook. For the
+Report on Phase 2. The figures for the 2020-21 data come from the file that came with my first notebook, which is not
+included. For the
 2025-26 window I publish scores and summary statistics computed from the exchange prices, not the prices or the
 exchange files (see the [data card](data_card.md) for the terms of use and what I have not asked).
 
@@ -657,9 +658,10 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
   contains data.
 * **What I found.**
   * **Fresh clone.** The install from the lock file works, the linter, the formatter and the type checker report
-    nothing, and 200 tests pass. The continuous integration repeats this on every pull request and on every push to
-    `main` and the feature branches. The pipeline
-    rebuilds `reports/data_quality.json` identically, and the five notebooks run.
+    nothing, and the tests that need no price file pass; the others are skipped. With the 2020-21 price file in place
+    all 202 tests pass, the data pipeline rebuilds `reports/data_quality.json` identically and the five notebooks
+    run. The continuous integration repeats the linting, the type check and the tests on every pull request and on every
+    push to `main` and the feature branches, without the price file.
   * **One definition of the model.** The fit and predict steps of the two-stage model are public functions, and the
     backtest uses the same ones as the daily command line, so there is one implementation of the model.
   * **The saved model against the backtest.** The daily commands and the backtest call the same functions. Run as a
@@ -685,7 +687,8 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     percent intervals hold 55.7 and 94.1 percent of the prices.
   * **Release workflow.** The continuous integration step that builds the image has run on GitHub and passed. The
     workflow that publishes the image on a version tag ran on the tags v0.1.0 and v0.1.1: it built the image, checked
-    that the command line starts in it, pushed it and created the release.
+    that the command line starts in it, pushed it and created the release. Since then I have made it run the checks of
+    the continuous integration first.
 * **What I understand.** The model I evaluated is the model the command line runs, and the saved files reproduce its
   backtest forecasts on the days I checked, which is what I needed before trusting the daily loop. It is still a check
   of the past. The days of 1 to 22 Nov 2026 were not new to me; the test on days I had not scored is in section 2.11.
@@ -952,8 +955,9 @@ Besides these, 27 of the 39 printed values of the original notebook are identica
 
 * Tests for the leakage of future values into inputs, for the borders between training, validation and test days, for
   each measure against values worked out by hand, and for repeatability with fixed seeds.
-* A fresh clone: install from the lock file, lint, type check, the full test suite, the data pipeline with its report
-  compared to the committed one, and the notebooks.
+* A fresh clone: install from the lock file, lint, type check and the tests that need no price file. With the price
+  file in place: the full test suite, the data pipeline with its report compared to the committed one, and the
+  notebooks.
 * A scan of every commit and the tree for private paths, non-ASCII text, trailers and secrets.
 * Every reference in Appendix D checked at the DOI registry or on its arXiv record, with the exceptions stated there.
 * I looked at each of the 16 figures in `docs/figures` once, against the numbers in the text. Fifteen are in the report.
