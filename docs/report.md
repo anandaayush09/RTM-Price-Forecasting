@@ -594,7 +594,9 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
       final model is still significantly better than all of them except its own variant (corrected p = 0.140). The
       corrected p-value against yesterday's price is 0.0063, and the largest against any other model is 0.0003
       (DAM price). Against the same block yesterday it is better in every rolling fold, and significantly so after the
-      correction in three of the five (folds 2, 3 and 5, corrected p = 0.031, 0.023 and 0.031).
+      correction in three of the five (folds 2, 3 and 5, corrected p = 0.031, 0.023 and 0.031). Those tests treat the
+      days as independent. Allowing for correlation over one to five days, only one or two of the five folds stay
+      significant (fold 3 in every case, fold 5 from three days on).
     * **Recency weighting and recalibration.** I weighted recent days more (half-lives of 30, 60 and 120 days) and
       recalibrated the cap probability with an isotonic regression on the 60 days before each day, and chose among the
       variants on the validation days only. The variant that won there, a half-life of 30 days without recalibration,

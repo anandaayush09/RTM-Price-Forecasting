@@ -30,7 +30,8 @@ This page lists what the work does not show, and what I would do next.
   models in, and the tables of pairwise tests are not corrected for the number of comparisons. I checked afterwards
   with Holm's correction (`scripts/final_model_checks.py`): the final model stays significantly better than each other
   forecast except its own variant. Against the same block yesterday it is better in every rolling fold, but the
-  difference is significant after the correction in three of the five folds only.
+  difference is significant after the correction in three of the five folds only, and that treats the days as
+  independent. Allowing for correlation over one to five days, it is significant in one or two folds.
 * **The holdout figure is from a second run.** After correcting the demand lag I ran the holdout period again. Only the
   inputs changed, but those days had been scored once before, so the only one-shot result is the first one (817.5).
 * **New days.** The test on 23 Nov to 24 Dec 2026 is one period of 32 days, on prices that were already published when
