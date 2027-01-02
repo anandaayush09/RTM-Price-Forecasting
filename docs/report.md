@@ -640,6 +640,27 @@ Each step has four parts: why I did it, what I did, what I found, and what I und
     | 50% | 0.714 | 925.0 | 2499.0 | 0.972 | 0.489 | 0.905 | 0.718 | 0.533 | 0.511 |
     | 90% | 0.926 | 2759.0 | 5170.0 | 0.990 | 0.870 | 0.952 | 0.914 | 0.942 | 0.892 |
 
+  * **The random seed.** Each tree is fitted on a random part of the rows and columns (`subsample` and
+    `colsample_bytree` are below 1), and the other figures for the final model in this report use seed 0. To see how much
+    that matters, I ran the model with seeds 0 to 4, fixed before the run, on the 60 test days and the 245 holdout days
+    of section 2.9, with the same inputs and settings, refitted every day
+    ([`scripts/seed_spread.py`](../scripts/seed_spread.py)). Seed 0 gives the same forecasts as the earlier runs in every
+    block. I chose no seed, and no published figure changes.
+
+    *Table R9. The final model over seeds 0 to 4, in INR/MWh. The difference is the model's error minus that of the same
+    block yesterday, so a negative value means a lower error than yesterday's price.*
+
+    | Days | Measure | Mean | Minimum | Maximum |
+    |---|---|---|---|---|
+    | 60 test days | Mean absolute error | 738.2 | 735.2 | 741.5 |
+    | 60 test days | Difference from yesterday | -125.0 | -128.0 | -121.7 |
+    | 245 holdout days | Mean absolute error | 813.7 | 809.9 | 816.8 |
+    | 245 holdout days | Difference from yesterday | -197.4 | -201.1 | -194.3 |
+
+    Between the best and the worst seed the error moves by 6.3 on the test days and 6.9 on the holdout days, and every
+    seed is below yesterday's price on both. A difference of a few INR/MWh, such as the one from recalibration above
+    (734.8 against 737.0), is inside this spread, so I read nothing into it. I did not compute the p-values for the other
+    seeds, run the other models with more than one seed here, or rerun the 32 new days.
   * Note for the reader: I designed this model after the plain models had not met the criterion on the test days, so
     the test days are not a clean one-shot for it.
 * **What I understand.** The cap is the structure of these prices in the second half of the window, and a model that

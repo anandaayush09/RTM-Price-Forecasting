@@ -19,7 +19,7 @@ A two-stage forecast of the RTM price of each 15-minute block of day D, made bef
   (at least 14) corrects them, separately for four levels of how much the model expects the cap (called, likely,
   possible, unlikely).
 * **Settings.** The LightGBM settings were chosen on the validation days of the 2025-26 window (`params.yaml`, section
-  `production`). The seed is 0.
+  `production`). The seed is 0 (the spread over seeds is below).
 * **Saved form.** LightGBM text files and a manifest with the input columns, the settings, the last training day and a
   checksum for each file. Nothing is pickled, and a folder that was changed or is incomplete is refused on load.
 
@@ -70,6 +70,11 @@ planned run gave 817.5.
 * **Age.** On the test days a model fitted 7 days before the forecast day has an error of 748.9 and one fitted 30 days
   before 754.9, against 737.0 when refitted daily. Without the latest grid report the error is 769.1.
 
+* **Random seed.** The other figures on this page use seed 0. Over seeds 0 to 4 the error is 738.2 on average (735.2 to
+  741.5) on the test days and 813.7 (809.9 to 816.8) on the holdout days. The difference from yesterday's price (the
+  model's error minus yesterday's) is -125.0 on average (-128.0 to -121.7) on the test days and -197.4 (-201.1 to
+  -194.3) on the holdout days. The new days were not rerun with other seeds.
+
 ## Where the error is (slices)
 
 * **By the cap.** On the test days the model's error on cap blocks is 240.2 (yesterday's price 383.2, LightGBM 428.6) and
@@ -101,4 +106,5 @@ The full list is in [`LIMITATIONS_AND_FUTURE_SCOPE.md`](../LIMITATIONS_AND_FUTUR
 
 `uv run rtm-forecast fit`, `calibrate` and `forecast --day YYYY-MM-DD` need the 2025-26 window table, which I build from
 files I do not redistribute (see the README). The scores come from `scripts/benchmark_window.py`,
-`scripts/benchmark_cap_aware.py`, `scripts/intervals_window.py` and `scripts/holdout_check.py`; the tests cover the model, the saved form and the intervals without the private data.
+`scripts/benchmark_cap_aware.py`, `scripts/intervals_window.py`, `scripts/holdout_check.py` and
+`scripts/seed_spread.py` (the spread over seeds); the tests cover the model, the saved form and the intervals without the private data.
